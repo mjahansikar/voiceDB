@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Voice Dashboard</title>
+<meta name="claude:search" content="An AI voice-controlled data dashboard: upload an Excel workbook with one or many sheets or a CSV, or try sample data. It first auto-cleans messy sheets (title rows, merged cells, subtotals, text numbers, month columns), links related sheets, flags data problems, writes automatic insights and answers spoken or typed questions in English or Arabic with tables, pivots and charts, then reads the answer aloud. Like a BI tool or Excel pivot table you can talk to, with export to Excel.">
+<link href="https://fonts.googleapis.com/css2?family=Hind:wght@400;600;700&family=Noto+Kufi+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d1220;--pn:#161e33;--ln:#26314f;--tx:#eef1fa;--mu:#93a0c4;--a:#f5b83d;--b:#38bdf8;--c:#fb7185;--g:#34d399;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f3f5fb;--pn:#fff;--ln:#d9deee;--tx:#141a2e;--mu:#5b6685;--g:#059669;color-scheme:light}}
+:root[data-theme="dark"]{--bg:#0d1220;--pn:#161e33;--ln:#26314f;--tx:#eef1fa;--mu:#93a0c4;--g:#34d399;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Hind,"Noto Kufi Arabic",system-ui,sans-serif;min-height:100vh}
+[dir=rtl] body{font-family:"Noto Kufi Arabic",Hind,system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:16px}
+h1{font-size:1.6rem;margin:8px 0 4px}p.s{color:var(--mu);margin:0 0 14px}
+.btn{background:var(--a);color:#1b1400;border:0;border-radius:12px;padding:11px 18px;font:600 1rem inherit;font-family:inherit;cursor:pointer;min-height:44px}
+.btn.g{background:var(--pn);color:var(--tx);border:1px solid var(--ln)}.btn.sm{padding:7px 12px;min-height:36px;font-size:.9rem}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--b);outline-offset:2px}
+.drop{border:2px dashed var(--ln);border-radius:18px;padding:30px 16px;text-align:center;background:var(--pn);display:grid;gap:12px;justify-items:center}
+.drop .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.bar{display:flex;flex-wrap:wrap;gap:8px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:8px 0;z-index:5;align-items:center}
+.bar input{flex:1 1 220px;min-width:0;background:var(--pn);border:1px solid var(--ln);color:var(--tx);border-radius:12px;padding:11px 14px;font:16px inherit;font-family:inherit;min-height:44px}
+#ds{max-width:240px}
+.mic{width:48px;border-radius:50%;padding:0;font-size:1.2rem}.mic.on{background:var(--c);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px rgba(251,113,133,.25)}}
+.spk.off{opacity:.45}
+.brain{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.88rem;color:var(--mu)}
+.brain b{color:var(--tx)}.dot{width:9px;height:9px;border-radius:50%;background:var(--mu);display:inline-block}.dot.ai{background:var(--g)}.dot.busy{background:var(--a);animation:pulse 1s infinite}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin:10px 0}
+.kpi{background:var(--pn);border-radius:16px;padding:14px;border-inline-start:5px solid var(--a)}
+.kpi:nth-child(2){border-color:var(--b)}.kpi:nth-child(3){border-color:var(--c)}.kpi:nth-child(4){border-color:var(--g)}
+.kpi small{color:var(--mu)}.kpi b{display:block;font-size:1.6rem;margin-top:2px}
+.cards{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.card{background:var(--pn);border-radius:16px;padding:14px;min-height:120px}
+.card h3{margin:0 0 8px;font-size:1rem;color:var(--mu);font-weight:600;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.card canvas{max-height:240px}#zc canvas{max-height:330px}
+.ins ul{margin:0;padding-inline-start:20px;display:grid;gap:6px}.ins li::marker{color:var(--a)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.chips span,.chips button{background:var(--pn);border:1px solid var(--ln);border-radius:20px;padding:3px 10px;font:.85rem inherit;font-family:inherit;color:var(--mu)}
+.chips span.j{border-color:var(--b);color:var(--tx)}.chips span.w{border-color:var(--c);color:var(--tx)}.chips span.okq{border-color:var(--g);color:var(--tx)}
+.chips button{cursor:pointer;color:var(--tx);border-color:var(--a);min-height:32px}
+#zoom{position:fixed;inset:0;background:var(--bg);z-index:20;padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(12px + env(safe-area-inset-bottom,0px));overflow:auto;transform:scale(.88);opacity:0;pointer-events:none;transition:transform .35s ease,opacity .35s ease}
+#zoom.open{transform:scale(1);opacity:1;pointer-events:auto}
+#zt{font-size:1.45rem;margin:10px 0 4px;line-height:1.2}
+.ex{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.tw{overflow-x:auto;border:1px solid var(--ln);border-radius:14px;background:var(--pn);margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{padding:8px 12px;text-align:start;white-space:nowrap;border-bottom:1px solid var(--ln)}
+th{position:sticky;top:0;background:var(--pn);color:var(--a)}td.n{text-align:end;font-variant-numeric:tabular-nums}
+tr.tot td{font-weight:700;border-top:2px solid var(--a)}
+.hint{color:var(--a);font-size:.95rem;min-height:1.4em}
+.why{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 4px}.why small{color:var(--mu)}.why span{background:rgba(245,184,61,.15);border:1px solid var(--a);color:var(--tx);border-radius:20px;padding:3px 10px;font-size:.85rem}.why span.ai{background:rgba(52,211,153,.14);border-color:var(--g)}
+th.hl,td.hl{background:rgba(245,184,61,.14)}
+.log{background:var(--pn);border:1px solid var(--ln);border-radius:14px;margin:8px 0 12px;font-size:.9rem}
+.log summary{cursor:pointer;padding:8px 12px;color:var(--mu);font-weight:600}
+.log ol{list-style:none;margin:0;padding:0 12px 8px;max-height:240px;overflow:auto}
+.log li{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:4px 10px;padding:7px 0;border-top:1px solid var(--ln);align-items:start}
+.log li .t{color:var(--mu);font-variant-numeric:tabular-nums}.log li .ok{color:var(--g)}.log li .no{color:var(--c)}
+.log li .h{font-weight:600;cursor:pointer}.log li .d{grid-column:3;color:var(--mu)}
+.log li .st{background:none;border:0;color:var(--a);font-size:1.15rem;cursor:pointer;padding:0 4px;min-width:32px;min-height:32px}
+.cln{background:var(--pn);border:1px solid var(--g);border-radius:14px;margin:8px 0 12px;font-size:.9rem}.cln summary{cursor:pointer;padding:9px 12px;font-weight:600}.cln>div{padding:0 12px 6px}.cln p{margin:6px 0 2px}.cln ul{margin:2px 0 6px;padding-inline-start:20px;display:grid;gap:3px;color:var(--mu)}
+.rep{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));margin-top:10px}
+.rep .card{min-height:0}.rep .tw{margin:0}
+.modal{position:fixed;inset:0;background:rgba(5,8,16,.6);z-index:40;display:grid;place-items:center;padding:16px}
+.modal[hidden]{display:none}
+.modal .box{background:var(--pn);border:1px solid var(--ln);border-radius:18px;padding:18px;width:min(560px,100%);max-height:90vh;overflow:auto;display:grid;gap:10px}
+.modal label{display:grid;gap:4px;font-weight:600}.modal small{color:var(--mu);font-weight:400}
+.modal input,.modal select{background:var(--bg);border:1px solid var(--ln);color:var(--tx);border-radius:10px;padding:10px;font:16px inherit;font-family:inherit}
+.modal .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.note{background:rgba(56,189,248,.1);border:1px solid var(--b);border-radius:12px;padding:10px;font-size:.9rem}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media print{.bar,.ex,.log,#hint2,.why{display:none!important}#zoom{position:static;transform:none;opacity:1}main{display:none}}
+</style></head><body><main>
+<h1 data-i="title">Voice Dashboard</h1>
+<p class="s" data-i="sub">Upload Excel (one or many sheets) or CSV, then ask anything by voice or text — in English or Arabic.</p>
+<div id="up" class="drop"><p id="upmsg" data-i="choose">Choose your file (.xlsx, .xls, .csv)</p><div class="row"><button class="btn" id="pick" data-i="pick">Choose file</button><button class="btn g" id="demo" data-i="demo">Try sample data</button><button class="btn g" id="set1" data-i="settings">⚙ AI settings</button></div><input id="f" type="file" accept=".xlsx,.xls,.csv" hidden></div>
+<div id="app" hidden>
+ <div class="bar"><button class="btn g mic" id="mic" aria-label="Speak">🎤</button><select id="lsel" class="btn g" aria-label="Language"><option value="0">English</option><option value="1">العربية</option></select><select id="ds" class="btn g" aria-label="Data" hidden></select><input id="cmd" dir="auto" placeholder="Ask anything: top 10 … / pivot … / أعلى 10"><button class="btn" id="go" data-i="run">Run</button><button class="btn g spk" id="spk" aria-label="Voice reply" title="Voice reply">🔊</button><button class="btn g" id="set2" aria-label="Settings" title="AI settings">⚙</button><button class="btn g" id="newf" data-i="newfile">New file</button></div>
+ <div class="brain"><span class="dot" id="bdot"></span><span id="btxt"></span></div>
+ <div class="hint" id="hint"></div>
+ <div class="chips" id="favs"></div>
+ <details class="log" open><summary id="ls1">Command log</summary><ol id="log1"></ol></details>
+ <details class="cln" id="clean" hidden><summary id="cls"></summary><div id="clbody"></div></details>
+ <div class="chips" id="chips"></div><div class="chips" id="qual"></div>
+ <div class="card ins"><h3><span data-i="insights">Automatic insights</span><button class="btn g sm" id="rdins" data-i="readout">🔊 Read out</button></h3><ul id="ins"></ul></div>
+ <div class="grid" id="kpis"></div><div class="cards" id="cards"></div>
+</div></main>
+<section id="zoom"><div class="bar"><button class="btn g" id="out" data-i="zoomout">← Zoom out</button><button class="btn g mic" id="mic2" aria-label="Speak">🎤</button><select id="lsel2" class="btn g" aria-label="Language"><option value="0">English</option><option value="1">العربية</option></select><input id="cmd2" dir="auto" placeholder="Follow-up: now only Dubai / as pie chart"><button class="btn" id="go2" data-i="run">Run</button><span class="hint" id="live" style="align-self:center"></span></div>
+ <div class="hint" id="hint2"></div><details class="log"><summary id="ls2">Command log</summary><ol id="log2"></ol></details>
+ <h2 id="zt"></h2><div id="why" class="why"></div>
+ <div class="ex"><button class="btn g sm" id="xl">⬇ Excel</button><button class="btn g sm" id="cp" data-i="copy">Copy table</button><button class="btn g sm" id="pdf">🖨 PDF</button><button class="btn g sm" id="fav" data-i="savefav">☆ Save to favourites</button><button class="btn g sm" id="say" data-i="readout">🔊 Read out</button></div>
+ <div class="card" id="zc" hidden><canvas id="zch"></canvas></div><div id="rep" class="rep" hidden></div><div class="tw" id="twrap"><table id="tb"></table></div></section>
+<div class="modal" id="setm" hidden><div class="box" role="dialog" aria-labelledby="sth">
+ <h2 id="sth" style="margin:0" data-i="settings">⚙ AI settings</h2>
+ <div class="note" id="setnote"></div>
+ <label><span data-i="useai">Use AI to understand commands</span><select id="s_on"><option value="1">On</option><option value="0">Off — offline rules only</option></select></label>
+ <label>Anthropic API key <small data-i="keyhelp">Stays in this browser only. Get one at console.anthropic.com</small><input id="s_key" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+ <label><span data-i="server">Your server URL (optional)</span> <small data-i="serverhelp">For selling: customers use your server, so your key is never shared</small><input id="s_srv" type="url" placeholder="https://your-server.com/api/ask"></label>
+ <label><span data-i="model">AI model</span><select id="s_mod"><option value="claude-haiku-5-5">Claude Haiku 5.5 — fastest, lowest cost</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 — smarter, higher cost</option></select></label>
+ <div class="hint" id="s_msg"></div>
+ <div class="row"><button class="btn g" id="s_test" data-i="test">Test connection</button><button class="btn g" id="s_close" data-i="close">Close</button><button class="btn" id="s_save" data-i="save">Save</button></div>
+</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="vd-clean.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);let R=[],H=[],T={},CH=[],ZCH=null,TABLES=[],CUR=0,JOINS=[],LK={},HK=new Set(),FNAME='';
+const nf=n=>Math.abs(n)>=1e6?(n/1e6).toFixed(2)+'M':Math.abs(n)>=1e3?(n/1e3).toFixed(1)+'K':(+(+n).toFixed(2)).toString();
+const pal=['#f5b83d','#38bdf8','#fb7185','#a78bfa','#34d399','#fb923c','#f472b6','#60a5fa'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function nk(s){return String(s).toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/[ً-ٟ]/g,'').replace(/\u093c/g,'').replace(/[^a-z0-9؀-ۿऀ-ॿ]/g,'').replace(/([a-z؀-ۿऀ-ॿ])\1+/g,'$1')}
+const keyv=v=>v instanceof Date?v.getFullYear()+'-'+(v.getMonth()+1)+'-'+v.getDate():String(v).trim().toLowerCase();
+const idLike=h=>/id|code|no\b|number|key|name|sku|emp|ref|رقم|كود|اسم|معرف|رمز/i.test(h);
+const IN_CLAUDE=window.top!==window||/claude/.test(location.host);
+const store={get(k,d){try{const v=localStorage.getItem('vd_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('vd_'+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- language (UI + voice) ---------- */
+/* Add a language = add one line here (+ its UI words in TX/HI). AI understands any language; voice uses the browser's speech for that code. */
+const LANGS=[{id:'en',name:'English',sr:'en-US',dir:'ltr'},{id:'ar',name:'العربية',sr:'ar-AE',dir:'rtl'},{id:'hi',name:'हिन्दी',sr:'hi-IN',dir:'ltr'}];
+let li=0;const L=(en,ar,hi)=>li===1?ar:li===2&&hi!=null?hi:en;
+const TX={title:['Voice Dashboard','لوحة البيانات الصوتية','वॉइस डैशबोर्ड'],sub:['Upload Excel (one or many sheets) or CSV, then ask anything by voice or text — in English or Arabic.','ارفع ملف Excel (ورقة أو عدة أوراق) أو CSV، ثم اسأل أي شيء بالصوت أو بالكتابة — بالعربية أو الإنجليزية.','Excel (एक या कई sheets) या CSV डालें, फिर आवाज़ या टाइप करके कुछ भी पूछें — हिंदी, English या Arabic में।'],choose:['Choose your file (.xlsx, .xls, .csv)','اختر ملفك (.xlsx, .xls, .csv)','अपनी file चुनें (.xlsx, .xls, .csv)'],pick:['Choose file','اختر ملفاً','File चुनें'],demo:['Try sample data','جرّب بيانات تجريبية','Sample data आज़माएँ'],settings:['⚙ AI settings','⚙ إعدادات الذكاء الاصطناعي','⚙ AI सेटिंग्स'],run:['Run','تنفيذ','चलाएँ'],newfile:['New file','ملف جديد','नई file'],insights:['Automatic insights','رؤى تلقائية','अपने-आप मिली जानकारी'],readout:['🔊 Read out','🔊 اقرأ','🔊 पढ़कर सुनाएँ'],zoomout:['← Zoom out','→ رجوع','← वापस'],copy:['Copy table','نسخ الجدول','Table कॉपी करें'],savefav:['☆ Save to favourites','☆ حفظ في المفضلة','☆ Favourites में रखें'],useai:['Use AI to understand commands','استخدام الذكاء الاصطناعي لفهم الأوامر','Command समझने के लिए AI इस्तेमाल करें'],keyhelp:['Stays in this browser only. Get one at console.anthropic.com','يبقى في هذا المتصفح فقط. احصل عليه من console.anthropic.com','सिर्फ़ इसी browser में रहती है। console.anthropic.com से लें'],server:['Your server URL (optional)','رابط الخادم الخاص بك (اختياري)','आपके server का URL (ज़रूरी नहीं)'],serverhelp:['For selling: customers use your server, so your key is never shared','للبيع: يستخدم العملاء خادمك فلا تتم مشاركة مفتاحك','बेचने के लिए: ग्राहक आपका server इस्तेमाल करेंगे, आपकी key किसी को नहीं मिलेगी'],model:['AI model','نموذج الذكاء الاصطناعي','AI model'],test:['Test connection','اختبار الاتصال','Connection जाँचें'],close:['Close','إغلاق','बंद करें'],save:['Save','حفظ','सेव करें']};
+function applyLang(){const lg=LANGS[li]||LANGS[0];document.documentElement.dir=lg.dir;document.documentElement.lang=lg.id;
+ document.querySelectorAll('[data-i]').forEach(e=>{const t=TX[e.dataset.i];if(t)e.textContent=t[li]||t[0]});
+ $('cmd').placeholder=L('Ask anything: top 10 … / pivot region by month','اسأل أي شيء: أعلى 10 … / جدول محوري حسب المنطقة والشهر','कुछ भी पूछें: top 10 revenue / region के हिसाब से महीनेवार pivot');$('cmd2').placeholder=L('Follow-up: now only Dubai / as pie chart','متابعة: الآن دبي فقط / كمخطط دائري','आगे पूछें: अब सिर्फ़ Dubai / pie chart में दिखाओ');
+ ['lsel','lsel2'].forEach(i=>{$(i).innerHTML=LANGS.map((l,k)=>'<option value="'+k+'">'+l.name+'</option>').join('');$(i).value=li});drawLog();drawBrain();if(R.length){insights()}}
+
+/* ---------- loading: all sheets, stack same-shape sheets, link related sheets ---------- */
+function fixD(r){for(const k in r)if(r[k] instanceof Date)r[k]=new Date(Math.round(r[k].getTime()/6e4)*6e4);return r}
+/* auto-clean: every uploaded sheet goes through cleanSheet (vd-clean.js) before profiling, charts and AI */
+let WB=null,CLEAN=store.get('clean',1),CSH=[];
+function loadWB(){if(!WB)return false;const can=typeof window.cleanSheet==='function';CSH=WB.SheetNames.map(n=>{if(CLEAN&&can){const c=window.cleanSheet(WB.Sheets[n],n,L);return{name:n,rows:c.rows.map(fixD),rep:c.rep,before:c.before,after:c.after}}return{name:n,rows:XLSX.utils.sheet_to_json(WB.Sheets[n],{defval:'',raw:true}).map(fixD),rep:[],raw:1}}).filter(s=>s.rows.length);
+ if(!CSH.length)return false;closeZ();load(CSH.map(s=>({name:s.name,rows:s.rows})));drawClean();return true}
+function drawClean(){const box=$('clean');box.hidden=!WB;if(!WB)return;const on=CLEAN&&!CSH.some(s=>s.raw),ch=CSH.reduce((n,s)=>n+s.rep.length,0);box.open=!on||ch>0;
+ $('cls').textContent=on?(ch?'🧹 '+L('Auto-clean fixed '+ch+' problems before analysis','التنظيف التلقائي أصلح '+ch+' مشكلة قبل التحليل','Auto-clean ने analysis से पहले '+ch+' problems ठीक कीं'):'✓ '+L('Auto-clean: the file was already clean','التنظيف التلقائي: الملف نظيف بالفعل','Auto-clean: file पहले से साफ़ थी')):'⚠ '+L('Showing original data — auto-clean is off','عرض البيانات الأصلية — التنظيف التلقائي متوقف','Original data दिख रहा है — auto-clean बंद है');
+ $('clbody').innerHTML=(on?CSH.map(s=>'<p><b>'+esc(s.name)+'</b> — '+s.before+L(' rows in file → ',' صف في الملف ← ',' rows file में → ')+s.after+L(' clean rows',' صف نظيف',' साफ़ rows')+'</p>'+(s.rep.length?'<ul>'+s.rep.map(t=>'<li dir="auto">'+esc(t)+'</li>').join('')+'</ul>':'')).join(''):'')+
+  '<div class="ex"><button class="btn g sm" id="cltog">'+(on?L('Show original data','عرض البيانات الأصلية','Original data दिखाओ'):L('Turn auto-clean on','تشغيل التنظيف التلقائي','Auto-clean चालू करो'))+'</button>'+(on?'<button class="btn g sm" id="cldl">⬇ '+L('Download cleaned Excel','تنزيل ملف Excel النظيف','साफ़ Excel download करो')+'</button>':'')+'</div>';
+ $('cltog').onclick=()=>{CLEAN=on?0:1;store.set('clean',CLEAN);loadWB()};
+ if($('cldl'))$('cldl').onclick=()=>{const wb=XLSX.utils.book_new(),used=new Set();CSH.forEach(s=>{let n=s.name.replace(/[\\\/?*\[\]:]/g,' ').slice(0,28)||'Data';while(used.has(n))n=n.slice(0,26)+'_'+used.size;used.add(n);XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(s.rows,{cellDates:true}),n)});saveFile((FNAME||'Data')+' - cleaned.xlsx',new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'})))}}
+$('pick').onclick=()=>$('f').click();$('newf').onclick=()=>{closeZ();WB=null;$('app').hidden=true;$('up').hidden=false;$('f').value=''};
+$('f').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('upmsg').textContent=L('Reading ','جارٍ قراءة ','पढ़ रहा हूँ ')+f.name+' …';
+ try{const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true});
+ WB=wb;FNAME=f.name.replace(/\.[^.]+$/,'');if(!loadWB()){WB=null;$('upmsg').textContent=L('The file is empty.','الملف فارغ.','File खाली है।')}}catch(x){$('upmsg').textContent=L('Could not read this file: ','تعذرت قراءة الملف: ','यह file पढ़ी नहीं जा सकी: ')+x.message}};
+$('demo').onclick=()=>{FNAME='Sample data';WB=null;load(demoData());drawClean()};
+function load(sh){TABLES=combine(sh);$('up').hidden=true;$('app').hidden=false;LASTP=null;
+ $('ds').innerHTML=TABLES.map((t,i)=>'<option value="'+i+'">'+esc(t.name)+'</option>').join('');$('ds').hidden=TABLES.length<2;useTable(0)}
+function useTable(i){CUR=i;$('ds').value=i;R=TABLES[i].rows;H=TABLES[i].cols;LK={};HK=new Set(H.map(nk));profile();build();drawLog()}
+$('ds').onchange=e=>{closeZ();useTable(+e.target.value)};
+function combine(sheets){
+ const groups=[];
+ sheets.forEach(s=>{const cs=Object.keys(s.rows[0]);const sig=cs.map(nk).sort().join('|');const g=groups.find(x=>x.sig===sig);g?g.parts.push(s):groups.push({sig,cols:cs,parts:[s]})});
+ let tabs=groups.map(g=>{if(g.parts.length===1)return{name:g.parts[0].name,cols:g.cols,rows:g.parts[0].rows,src:[g.parts[0].name]};
+  const sc=g.cols.some(c=>nk(c)==='sheet')?'Source sheet':'Sheet',rows=[];
+  g.parts.forEach(p=>{const km=Object.keys(p.rows[0]),map=g.cols.map(c=>km.find(k=>nk(k)===nk(c)));p.rows.forEach(r=>{const o={};g.cols.forEach((c,i)=>o[c]=r[map[i]]);o[sc]=p.name;rows.push(o)})});
+  return{name:g.parts.map(p=>p.name).join(' + '),cols:[...g.cols,sc],rows,src:g.parts.map(p=>p.name)}});
+ JOINS=[];if(tabs.length===1)return tabs;
+ tabs.sort((a,b)=>b.rows.length-a.rows.length);
+ const main={name:tabs[0].name,cols:[...tabs[0].cols],rows:tabs[0].rows.map(r=>({...r})),src:[...tabs[0].src]},rest=tabs.slice(1),done=[];
+ let ch=true;while(ch){ch=false;for(const t of rest){if(done.includes(t))continue;const j=findKey(main,t);if(!j)continue;
+  const m=new Map();t.rows.forEach(r=>{const k=keyv(r[j.tk]);if(k&&!m.has(k))m.set(k,r)});
+  const add=t.cols.filter(c=>c!==j.tk).map(c=>({c,n:main.cols.includes(c)?c+' ('+t.name+')':c}));
+  main.rows.forEach(r=>{const o=m.get(keyv(r[j.mk]));add.forEach(a=>r[a.n]=o?o[a.c]:'')});
+  add.forEach(a=>main.cols.push(a.n));main.src.push(...t.src);done.push(t);JOINS.push({t:t.name,mk:j.mk,tk:j.tk,ov:j.ov});ch=true}}
+ if(done.length)main.name='All sheets (linked)';
+ return[main,...rest.filter(t=>!done.includes(t)),...(done.length?tabs:[])]}
+function findKey(m,t){let best=null;const mv=m.cols.map(c=>{const v=m.rows.map(r=>keyv(r[c])).filter(Boolean);return{c,v,n:new Set(v).size}});
+ for(const tk of t.cols){const tv=t.rows.map(r=>keyv(r[tk])).filter(Boolean);const ts=new Set(tv);if(ts.size<2||ts.size<tv.length*.9)continue;const tnum=tv.every(v=>!isNaN(+v));
+  for(const x of mv){if(x.n<2||!x.v.length)continue;let hit=0;x.v.forEach(v=>{if(ts.has(v))hit++});const ov=hit/x.v.length,same=nk(x.c)===nk(tk);
+   const ok=same?ov>=.2:(ov>=.6&&(idLike(tk)||idLike(x.c)))||(ov>=.8&&!tnum);const sc=ov+(same?.3:0);
+   if(ok&&(!best||sc>best.sc))best={mk:x.c,tk,ov,sc}}}
+ return best}
+/* sample workbook generated in the page (same shape as the demo Excel file) */
+function demoData(){let s=7;const rnd=()=>{s=(s*16807)%2147483647;return(s-1)/2147483646},pick=(a,w)=>{let t=w.reduce((x,y)=>x+y,0)*rnd();for(let i=0;i<a.length;i++){t-=w[i];if(t<0)return a[i]}return a[a.length-1]};
+ const prods=[['Laptop','Electronics',2600,3400],['Smartphone','Electronics',1500,2100],['Tablet','Electronics',900,1300],['Printer','Office',450,700],['Monitor','Electronics',500,780],['Office Chair','Furniture',300,520],['Desk','Furniture',550,900],['Headset','Accessories',90,180]];
+ const emps=[['E01','Ahmed Ali','Retail',9500,[2019,2,10]],['E02','Sara Khan','Corporate',12000,[2018,6,1]],['E03','Omar Saeed','Retail',8800,[2021,0,15]],['E04','Fatima Noor','Online',10500,[2020,8,20]],['E05','Ravi Kumar','Online',9000,[2022,3,5]],['E06','Mariam Hassan','Corporate',13500,[2017,10,12]],['E07','John Mathew','Retail',8200,[2023,1,1]],['E08','Layla Ahmed','Online',9800,[2021,5,18]],['E09','Yusuf Rahman','Corporate',11200,[2019,9,3]],['E10','Aisha Al Mansoori','Retail',8600,[2024,0,22]]];
+ const reg=['Dubai','Sharjah','Abu Dhabi','Ajman','Ras Al Khaimah','Fujairah'];let oid=10001;
+ const sales=(name,ms)=>{const rows=[];for(let i=0;i<160;i++){const m=ms[Math.floor(rnd()*3)],d=new Date(2026,m,1+Math.floor(rnd()*28)),p=pick(prods,[14,20,12,8,12,10,8,16]),q=1+Math.floor(rnd()*(p[0]==='Laptop'?6:12)),up=Math.round(p[3]*(.92+rnd()*.14));
+  rows.push({d,e:emps[Math.floor(rnd()*10)][0],r:pick(reg,[30,22,24,10,8,6]),p:p[0],q,up,c:p[2]})}rows.sort((a,b)=>a.d-b.d);
+  return{name,rows:rows.map(x=>({'Order ID':oid++,'Date':x.d,'Emp ID':x.e,'Region':x.r,'Product':x.p,'Revenue':x.q*x.up,'Profit':x.q*(x.up-x.c),'Qty':x.q,'Unit Price':x.up}))}};
+ return[sales('Sales Q1',[0,1,2]),sales('Sales Q2',[3,4,5]),{name:'Employees',rows:emps.map(e=>({'Emp ID':e[0],'Name':e[1],'Department':e[2],'Salary':e[3],'Join Date':new Date(...e[4])}))},{name:'Products',rows:prods.map(p=>({'Product':p[0],'Category':p[1],'Unit Cost':p[2],'List Price':p[3]}))}]}
+
+/* ---------- profiling, data quality, dashboard ---------- */
+function profile(){T={};H.forEach(h=>{const v=R.map(r=>r[h]).filter(x=>x!==''&&x!=null);const n=v.length||1;
+ const nums=v.filter(x=>typeof x==='number').length,ds=v.filter(x=>x instanceof Date).length,u=new Set(v.map(String)).size;
+ let t='text';if(ds/n>.8||/date|تاريخ/i.test(h)&&ds)t='date';else if(nums/n>.9)t=(/(^|\W|_)(id|no|code|sr|رقم)(\W|_|$)/i.test(h)&&u/n>.9)?'id':'num';else if(u<=Math.max(30,n*.05))t='cat';T[h]=t;});}
+const cols=t=>H.filter(h=>T[h]===t);
+function domain(){const s=H.join(' ').toLowerCase();return /sale|revenue|profit|order|مبيعات|ربح/.test(s)?'Sales':/salary|employee|dept|hr|leave|موظف|راتب/.test(s)?'HR':/stock|qty|inventory|sku|مخزون/.test(s)?'Stock':'General data'}
+function bk(r,c,mode){const v=r[c];if(T[c]==='date'){if(!(v instanceof Date))return'(blank)';const y=v.getFullYear(),m=v.getMonth()+1;
+ return mode==='year'?String(y):mode==='quarter'?y+'-Q'+Math.ceil(m/3):mode==='day'?y+'-'+String(m).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0'):y+'-'+String(m).padStart(2,'0')}return v===''||v==null?'(blank)':String(v)}
+function agg(a,k){if(k==='count')return a.length;if(k==='distinct')return new Set(a.filter(x=>x!==''&&x!=null).map(x=>x instanceof Date?+x:String(x))).size;
+ const n=a.filter(x=>x!==''&&x!=null).map(Number).filter(isFinite);if(!n.length)return 0;
+ if(k==='avg')return n.reduce((s,x)=>s+x,0)/n.length;if(k==='max')return n.reduce((s,x)=>x>s?x:s,-Infinity);if(k==='min')return n.reduce((s,x)=>x<s?x:s,Infinity);return n.reduce((s,x)=>s+x,0)}
+function group(rows,c,n,kind,mode){kind=kind||(n?'sum':'count');const m=new Map();rows.forEach(r=>{const k=bk(r,c,mode);if(!m.has(k))m.set(k,[]);m.get(k).push(n?r[n]:1)});return[...m].map(([k,a])=>[k,agg(a,kind)]).sort((a,b)=>b[1]-a[1])}
+const lab=(k,n)=>k==='count'||!n?'Count of records':({sum:'Total',avg:'Average',max:'Max',min:'Min',distinct:'Distinct'}[k]||'Total')+' '+n;
+const dimName=d=>T[d.h]==='date'?d.h+' ('+(d.m||'month')+')':d.h;
+const mainNum=()=>{const N=cols('num');return N.find(h=>/revenue|sales|amount|total|value|مبيعات|إيراد|ايراد|قيمة/i.test(h))||N.find(h=>/profit|ربح/i.test(h))||N[0]};
+const goodCats=()=>{const uq=c=>new Set(R.map(r=>String(r[c]))).size;return cols('cat').filter(c=>!idLike(c)&&uq(c)>=2&&uq(c)<=30&&nk(c)!=='sheet').sort((a,b)=>(/region|city|branch|area|منطقة|مدينة|فرع/i.test(b)-/region|city|branch|area|منطقة|مدينة|فرع/i.test(a))||(/category|product|department|type|فئة|منتج|قسم/i.test(b)-/category|product|department|type|فئة|منتج|قسم/i.test(a)))};
+const nameCol=()=>H.find(h=>/name|اسم/i.test(h)&&T[h]!=='num'&&T[h]!=='date');
+function quality(){const out=[];let dup=0;const seen=new Set();R.forEach(r=>{const k=H.map(h=>keyv(r[h])).join('\u0001');seen.has(k)?dup++:seen.add(k)});
+ H.forEach(h=>{const b=R.filter(r=>r[h]===''||r[h]==null).length;if(b)out.push(L(b+' blank cells in '+h,b+' خلية فارغة في '+h,h+' में '+b+' खाली cells'));
+  if(T[h]==='num'){const tx=R.filter(r=>typeof r[h]==='string'&&r[h].trim()!==''&&!isNaN(+r[h].replace(/,/g,''))).length;if(tx)out.push(L(tx+' numbers stored as text in '+h,tx+' أرقام مخزنة كنص في '+h,h+' में '+tx+' number text के रूप में'))}});
+ if(dup)out.push(L(dup+' duplicate rows','عدد الصفوف المكررة: '+dup,dup+' duplicate rows'));
+ $('qual').innerHTML=out.length?out.map(t=>'<span class="w">⚠ '+esc(t)+'</span>').join(''):'<span class="okq">✓ '+L('Data check: no blanks, duplicates or text-numbers found','فحص البيانات: لا توجد خلايا فارغة أو تكرارات','Data जाँच: कोई खाली cell, duplicate या text वाले number नहीं मिले')+'</span>'}
+function insights(rows){rows=rows||R;const out=[],n0=mainNum(),gc=goodCats(),DC=cols('date')[0],nm=nameCol(),pct=(a,b)=>b?Math.round(a/b*100):0;
+ if(!n0){out.push(L(rows.length+' records loaded.',rows.length+' سجل تم تحميله.',rows.length+' रिकॉर्ड लोड हुए।'));$('ins').innerHTML=out.map(t=>'<li>'+esc(t)+'</li>').join('');INS=out;return out}
+ const tot=agg(rows.map(r=>r[n0]),'sum');
+ if(gc[0]){const g=group(rows,gc[0],n0).filter(x=>x[1]);if(g.length>1){out.push(L(g[0][0]+' brings '+pct(g[0][1],tot)+'% of total '+n0+' ('+nf(g[0][1])+' of '+nf(tot)+').',g[0][0]+' يحقق '+pct(g[0][1],tot)+'% من إجمالي '+n0+' ('+nf(g[0][1])+' من '+nf(tot)+').',g[0][0]+' से कुल '+n0+' का '+pct(g[0][1],tot)+'% आता है ('+nf(tot)+' में से '+nf(g[0][1])+')।'));
+  const w=g[g.length-1];out.push(L('Weakest '+gc[0]+': '+w[0]+' with only '+pct(w[1],tot)+'%.','الأضعف في '+gc[0]+': '+w[0]+' بنسبة '+pct(w[1],tot)+'% فقط.','सबसे कमज़ोर '+gc[0]+': '+w[0]+', सिर्फ़ '+pct(w[1],tot)+'%।'))}}
+ if(DC){const g=group(rows,DC,n0,'sum','month').filter(x=>x[0]!=='(blank)').sort((a,b)=>a[0]<b[0]?-1:1);if(g.length>1){const a=g[g.length-2],b=g[g.length-1],ch=a[1]?Math.round((b[1]-a[1])/a[1]*100):0;
+  out.push(L(n0+' in '+b[0]+' is '+Math.abs(ch)+'% '+(ch>=0?'higher':'lower')+' than '+a[0]+'.',n0+' في '+b[0]+' '+(ch>=0?'أعلى':'أقل')+' بنسبة '+Math.abs(ch)+'% من '+a[0]+'.',b[0]+' में '+n0+', '+a[0]+' से '+Math.abs(ch)+'% '+(ch>=0?'ज़्यादा':'कम')+' है।'));
+  const best=[...g].sort((x,y)=>y[1]-x[1])[0];out.push(L('Best month: '+best[0]+' ('+nf(best[1])+').','أفضل شهر: '+best[0]+' ('+nf(best[1])+').','सबसे अच्छा महीना: '+best[0]+' ('+nf(best[1])+')।'))}}
+ if(nm){const g=group(rows,nm,n0);if(g.length>1)out.push(L(g[0][0]+' leads with '+nf(g[0][1])+' '+n0+' ('+pct(g[0][1],tot)+'%).',g[0][0]+' في المقدمة بـ '+nf(g[0][1])+' من '+n0+' ('+pct(g[0][1],tot)+'%).',g[0][0]+' सबसे आगे: '+nf(g[0][1])+' '+n0+' ('+pct(g[0][1],tot)+'%)।'))}
+ if(gc[1]){const g=group(rows,gc[1],n0);if(g.length>1)out.push(L('Top '+gc[1]+': '+g[0][0]+' ('+nf(g[0][1])+').','الأعلى في '+gc[1]+': '+g[0][0]+' ('+nf(g[0][1])+').','सबसे ऊपर '+gc[1]+': '+g[0][0]+' ('+nf(g[0][1])+')।'))}
+ const pc=cols('num').find(h=>/profit|ربح/i.test(h)),rc=cols('num').find(h=>/revenue|sales|إيراد|مبيعات/i.test(h));
+ if(pc&&rc&&pc!==rc){const p=agg(rows.map(r=>r[pc]),'sum'),r2=agg(rows.map(r=>r[rc]),'sum');if(r2)out.push(L('Overall margin: '+Math.round(p/r2*100)+'% ('+nf(p)+' '+pc+' on '+nf(r2)+' '+rc+').','هامش الربح الإجمالي: '+Math.round(p/r2*100)+'%.','कुल margin: '+Math.round(p/r2*100)+'% ('+nf(r2)+' '+rc+' पर '+nf(p)+' '+pc+')।'))}
+ if(rows===R){$('ins').innerHTML=out.map(t=>'<li dir="auto">'+esc(t)+'</li>').join('');INS=out}return out}
+let INS=[];
+function mk(id,type,labels,data){return new Chart($(id),{type,data:{labels,datasets:[{data,backgroundColor:type==='line'?'rgba(245,184,61,.2)':pal,borderColor:type==='line'?'#f5b83d':'transparent',fill:true,tension:.35,borderRadius:6}]},options:{responsive:true,plugins:{legend:{display:type==='doughnut',labels:{color:'#93a0c4'}}},scales:type==='doughnut'?{}:{x:{ticks:{color:'#93a0c4'},grid:{display:false}},y:{ticks:{color:'#93a0c4'},grid:{color:'#26314f55'}}}}})}
+function build(){CH.forEach(c=>c.destroy());CH=[];const N=cols('num'),C=goodCats(),D=cols('date'),tb=TABLES[CUR],n0=mainNum();
+ let jc=tb.src.length>1?'<span class="j">📄 '+L('Sheets: ','الأوراق: ','Sheets: ')+esc(tb.src.join(', '))+'</span>':'';
+ if(CUR===0)jc+=JOINS.map(j=>'<span class="j">🔗 '+esc(j.t)+L(' linked by ',' مرتبطة عبر ',' जुड़ी: ')+esc(j.mk)+(j.mk!==j.tk?' = '+esc(j.tk):'')+'</span>').join('');
+ $('chips').innerHTML=jc+'<span>'+domain()+'</span><span>'+R.length+L(' rows',' صف',' rows')+'</span>'+H.map(h=>'<span>'+esc(h)+': '+{num:'number',cat:'category',date:'date',text:'text',id:'id'}[T[h]]+'</span>').join('');
+ const c0=C[0]||'column';
+ $('hint').textContent=L('Try: "top 10 '+(n0||'column')+'", "average '+(n0||'column')+' by '+c0+'", "pivot '+c0+' by month", "full report"','جرّب: "أعلى 10"، "متوسط '+(n0||'')+' حسب '+c0+'"، "تقرير كامل"','आज़माएँ: "टॉप 10 '+(n0||'')+'", "'+c0+' के हिसाब से औसत '+(n0||'')+'", "पूरी रिपोर्ट"');
+ $('kpis').innerHTML='<div class="kpi"><small>'+L('Total records','إجمالي السجلات','कुल रिकॉर्ड')+'</small><b>'+R.length+'</b></div>'+[n0,...N.filter(n=>n!==n0)].filter(Boolean).slice(0,3).map(n=>'<div class="kpi"><small>'+esc(n)+L(' (total)',' (الإجمالي)',' (कुल)')+'</small><b>'+nf(agg(R.map(r=>r[n]),'sum'))+'</b></div>').join('');
+ const cards=[];
+ if(C[0])cards.push(['b1',C[0]+(n0?' — '+n0:' count')]);
+ if(D[0])cards.push(['b2',(n0||'Count')+' — '+L('by month','حسب الشهر','महीने के हिसाब से')]);
+ if(C[1]||C[0])cards.push(['b3',(C[1]||C[0])+L(' share',' — الحصة',' — हिस्सा')]);
+ $('cards').innerHTML=cards.map(c=>'<div class="card"><h3>'+esc(c[1])+'</h3><canvas id="'+c[0]+'"></canvas></div>').join('');
+ if(C[0]){const g=group(R,C[0],n0).slice(0,8);CH.push(mk('b1','bar',g.map(x=>x[0]),g.map(x=>x[1])))}
+ if(D[0]){const g=group(R,D[0],n0,null,'month').filter(x=>x[0]!=='(blank)').sort((a,b)=>a[0]<b[0]?-1:1);CH.push(mk('b2','line',g.map(x=>x[0]),g.map(x=>x[1])))}
+ const c2=C[1]||C[0];if(c2){const g=group(R,c2,null).slice(0,6);CH.push(mk('b3','doughnut',g.map(x=>x[0]),g.map(x=>x[1])))}
+ quality();insights()}
+
+/* ---------- result screens (shared by AI and offline rules) ---------- */
+let INFO=[],HEARD='',RES=true,DID='',SPOKEN='',EXP=[],BRAIN_USED='rules',LASTP=null;
+function whyChips(){return'<small>'+L('You said:','قلت:','आपने कहा:')+'</small> <b dir="auto">'+esc(HEARD)+'</b>'+(INFO.length?INFO.map(i=>'<span class="'+(i.ai?'ai':'')+'" dir="auto">'+esc(i.h)+'</span>').join(''):'<span>'+L('No column used, showing records as they are','لم يُستخدم أي عمود','कोई column इस्तेमाल नहीं हुआ, records जैसे हैं वैसे दिखाए')+'</span>')}
+function chartCfg(c){const pie=c.type==='pie'||c.type==='doughnut';return{type:c.type||'bar',data:{labels:c.labels,datasets:c.sets.map(s=>c.type==='line'?{...s,backgroundColor:'rgba(245,184,61,.2)',borderColor:'#f5b83d',fill:true,tension:.35}:s)},options:{responsive:true,plugins:{legend:{display:pie||c.sets.length>1,labels:{color:'#93a0c4'}}},scales:pie?{}:{x:{ticks:{color:'#93a0c4'},grid:{display:false}},y:{ticks:{color:'#93a0c4'},grid:{color:'#26314f55'}}}}}}
+function showZ(t,sub,chart,head,body,hl,numFmt,heat){
+ $('zt').textContent=t+' — '+sub;DID=t+' — '+sub+(INFO.length?' · '+INFO.map(i=>i.h).join(' · '):'');if(!SPOKEN)SPOKEN=t;
+ $('why').innerHTML=whyChips();$('rep').hidden=true;$('rep').innerHTML='';$('twrap').hidden=false;
+ if(ZCH){ZCH.destroy();ZCH=null}$('zc').hidden=!chart;if(chart)ZCH=new Chart($('zch'),chartCfg(chart));
+ let mx=0;if(heat)body.slice(0,-1).forEach(r=>r.slice(1,-1).forEach(v=>{if(typeof v==='number'&&Math.abs(v)>mx)mx=Math.abs(v)}));
+ $('tb').innerHTML=tableHTML(head,body.slice(0,500),hl,numFmt,heat,mx);EXP=[{name:t,head,body}];
+ $('zoom').classList.add('open')}
+function tableHTML(head,body,hl,numFmt,heat,mx){const fm=v=>v==null?'':v instanceof Date?v.toLocaleDateString():numFmt&&typeof v==='number'?nf(v):esc(v);
+ return'<tr>'+head.map((h,i)=>'<th class="'+(hl&&hl[i]?'hl':'')+'">'+esc(h)+'</th>').join('')+'</tr>'+body.map((r,ri)=>{const tot=heat&&ri===body.length-1;
+  return'<tr'+(tot?' class="tot"':'')+'>'+r.map((v,i)=>{const st=heat&&!tot&&i>0&&i<r.length-1&&typeof v==='number'&&mx?' style="background:rgba(56,189,248,'+(.08+.5*Math.abs(v)/mx).toFixed(2)+')"':'';
+   return'<td class="'+(hl&&hl[i]?'hl ':'')+(typeof v==='number'?'n':'')+'"'+st+'>'+fm(v)+'</td>'}).join('')+'</tr>'}).join('')}
+function openZ(t,rows,show){const HL=new Set(INFO.map(i=>i.c));let hs=H;if(show&&show.length){hs=[...show,...H.filter(h=>!show.includes(h))]}
+ if(rows.length===1&&!SPOKEN)SPOKEN=t;showZ(t,rows.length+L(' records',' سجل',' रिकॉर्ड'),null,hs,rows.map(r=>hs.map(h=>r[h])),hs.map(h=>HL.has(h)),false,false)}
+function openGroup(t,g,gn,vl,type){type=type||(/\d{4}-/.test(String(g[0]&&g[0][0]))?'line':'bar');
+ if(g.length&&!SPOKEN)SPOKEN=t+'. '+L('Top: ','الأعلى: ','सबसे ऊपर: ')+g[0][0]+' '+nf(g[0][1]);
+ showZ(t,g.length+L(' groups',' مجموعة',' समूह'),{type,labels:g.map(x=>x[0]),sets:[{data:g.map(x=>x[1]),backgroundColor:pal,borderRadius:6}]},[gn,vl],g,[true,true],true,false)}
+function openPivot(rows,a,b,vn,vk,tg,o){o=o||{};const cell=new Map(),rt=new Map(),ct=new Map(),all=[],put=(m,k,v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(v)};
+ rows.forEach(r=>{const x=bk(r,a.h,a.m),y=bk(r,b.h,b.m),v=vn?r[vn]:1;put(cell,x+'\u0001'+y,v);put(rt,x,v);put(ct,y,v);all.push(v)});
+ const ord=(m,d)=>{const e=[...m].map(([k,v])=>[k,agg(v,vk)]);T[d.h]==='date'?e.sort((p,q)=>p[0]<q[0]?-1:1):e.sort((p,q)=>q[1]-p[1]);return e};
+ let rk=ord(rt,a);if(o.asc&&T[a.h]!=='date')rk.reverse();rk=rk.slice(0,+o.num||30);const ck=ord(ct,b).slice(0,12);
+ const cv=(r,c)=>{const v=cell.get(r+'\u0001'+c);return v?agg(v,vk):null};
+ const body=rk.map(([r,t])=>[r,...ck.map(([c])=>cv(r,c)),t]);body.push(['Total',...ck.map(c=>c[1]),agg(all,vk)]);
+ INFO.push({c:a.h,h:'Rows: '+dimName(a)},{c:b.h,h:'Columns: '+dimName(b)},{c:vn||'',h:'Value: '+lab(vk,vn)});
+ const sets=ck.slice(0,8).map(([c],i)=>({label:c,data:rk.slice(0,12).map(([r])=>cv(r,c)||0),backgroundColor:pal[i%8],borderRadius:4}));
+ const t='Pivot — '+lab(vk,vn)+' by '+dimName(a)+' × '+dimName(b)+(tg||'');if(rk.length&&!SPOKEN)SPOKEN=t+'. '+L('Highest: ','الأعلى: ','सबसे ज़्यादा: ')+rk[0][0]+' '+nf(rk[0][1]);
+ showZ(t,rk.length+' × '+ck.length,{type:o.chart==='line'?'line':'bar',labels:rk.slice(0,12).map(x=>x[0]),sets},[dimName(a)+' ↓  '+dimName(b)+' →',...ck.map(c=>c[0]),'Total'],body,null,true,true)}
+function sameView(rows,tcol,ent,tg){const m=new Map();rows.forEach(r=>{const k=bk(r,tcol,'month');if(k==='(blank)')return;if(!m.has(k))m.set(k,new Map());const s=m.get(k);ent?s.set(keyv(r[ent]),String(r[ent])):s.set(s.size,1)});
+ const who=ent?L('people','أشخاص','लोगों','लोग'):L('records','سجلات','रिकॉर्ड'),all=[...m].map(([k,s])=>[k,s.size,ent?[...s.values()].slice(0,8).join(', ')+(s.size>8?' …':''):'']),g=all.filter(x=>x[1]>1).sort((a,b)=>b[1]-a[1]);
+ const n=ent?new Set(rows.map(r=>keyv(r[ent]))).size:rows.length,sh=g.reduce((s,x)=>s+x[1],0);
+ INFO.push({c:tcol,h:'Checked for the same '+tcol});if(ent)INFO.push({c:ent,h:'People counted once each by '+ent});
+ const title=g.length?L(sh+' '+who+' share the same '+tcol+' ('+g.length+' shared values, '+n+' checked)',sh+' '+who+' لديهم نفس '+tcol+' ('+n+' تم فحصهم)',sh+' '+who+' का '+tcol+' एक जैसा है ('+g.length+' values, '+n+' जाँचे)'):L('No two '+who+' have the same '+tcol+' ('+n+' checked, all different)','لا يوجد اثنان لهما نفس '+tcol+' ('+n+' تم فحصهم)','किन्हीं भी दो '+who+' का '+tcol+' एक जैसा नहीं है ('+n+' जाँचे, सब अलग)');
+ const list=g.length?g:all.sort((a,b)=>String(a[0]).localeCompare(String(b[0]),undefined,{numeric:true}));SPOKEN=title;
+ showZ(title+(tg||''),list.length+' values',g.length?{type:'bar',labels:g.slice(0,15).map(x=>x[0]),sets:[{data:g.slice(0,15).map(x=>x[1]),backgroundColor:pal,borderRadius:6}]}:null,ent?[tcol,'Number of people',ent]:[tcol,'Number of records'],list.map(x=>ent?x:x.slice(0,2)),[true,true,true],false,false)}
+function distinctView(rows,tcol,tg){const vals=new Set(rows.map(r=>bk(r,tcol,'month')).filter(v=>v!=='(blank)'));INFO.push({c:tcol,h:'Distinct values of '+tcol});
+ const title=L(vals.size+' different '+tcol+' values',vals.size+' قيمة مختلفة في '+tcol,tcol+' की '+vals.size+' अलग-अलग values'),g=group(rows,tcol,null,'count','month');SPOKEN=title;showZ(title+(tg||''),g.length+' values',null,[tcol,'Count of records'],g,[true,true],false,false)}
+function peopleView(rows,ent,tg){const n=new Set(rows.map(r=>keyv(r[ent]))).size;INFO.push({c:ent,h:'Counted distinct '+ent});const title=L(n+' people',n+' شخص',n+' लोग');SPOKEN=title+(tg||'');
+ const g=group(rows,ent,null,'count');showZ(title+(tg||''),'people list',null,[ent,'Records'],g,[true,true],false,false)}
+function reportView(rows,tg){const n0=mainNum(),gc=goodCats(),DC=cols('date')[0],nm=nameCol(),secs=[];
+ const kp=[['Records',rows.length],...cols('num').filter(n=>!/price|cost|rate|salary|سعر|تكلفة|راتب/i.test(n)).slice(0,4).map(n=>['Total '+n,agg(rows.map(r=>r[n]),'sum')])];secs.push({name:'Key figures',head:['Measure','Value'],body:kp});
+ const ins=insights(rows);secs.push({name:'Insights',head:['Insight'],body:ins.map(x=>[x])});
+ if(n0){const top=[...rows].sort((a,b)=>(+b[n0]||0)-(+a[n0]||0)).slice(0,5),hs=H.filter(h=>T[h]!=='id').slice(0,7);secs.push({name:'Top 5 by '+n0,head:hs,body:top.map(r=>hs.map(h=>r[h]))})}
+ gc.slice(0,2).forEach(c=>{const g=group(rows,c,n0);secs.push({name:(n0?lab('sum',n0):'Count')+' by '+c,head:[c,n0?lab('sum',n0):'Count'],body:g.slice(0,12)})});
+ if(DC){const g=group(rows,DC,n0,null,'month').filter(x=>x[0]!=='(blank)').sort((a,b)=>a[0]<b[0]?-1:1);secs.push({name:'By month',head:['Month',n0?lab('sum',n0):'Count'],body:g})}
+ if(nm&&n0){const g=group(rows,nm,n0).slice(0,5);secs.push({name:'Top people',head:[nm,lab('sum',n0)],body:g})}
+ const t=L('Full report','تقرير كامل','पूरी रिपोर्ट')+(tg||'');$('zt').textContent=t+' — '+rows.length+L(' records',' سجل',' रिकॉर्ड');INFO.push({c:'',h:secs.length+' sections'});DID=t+' — '+secs.length+' sections';
+ SPOKEN=t+'. '+ins.slice(0,3).join(' ');$('why').innerHTML=whyChips();
+ if(ZCH){ZCH.destroy();ZCH=null}$('zc').hidden=true;$('twrap').hidden=true;$('rep').hidden=false;
+ $('rep').innerHTML=secs.map((s,i)=>'<div class="card"><h3>'+esc(s.name)+'</h3>'+(s.name==='Insights'?'<ul>'+s.body.map(x=>'<li dir="auto">'+esc(x[0])+'</li>').join('')+'</ul>':'<div class="tw"><table>'+tableHTML(s.head,s.body,null,true,false,0)+'</table></div>')+'</div>').join('');
+ EXP=secs;$('zoom').classList.add('open')}
+function closeZ(){$('zoom').classList.remove('open')}
+
+/* ---------- understanding commands ---------- */
+function sk(k){return k.charAt(0)+k.slice(1).replace(/[aeiouy]/g,'')}
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+/* rough Hindi (Devanagari) → Latin, so spoken "रेवेन्यू" can match the column "Revenue" offline */
+const DV_C={'क':'k','ख':'kh','ग':'g','घ':'gh','च':'ch','छ':'chh','ज':'j','झ':'jh','ट':'t','ठ':'th','ड':'d','ढ':'dh','ण':'n','त':'t','थ':'th','द':'d','ध':'dh','न':'n','प':'p','फ':'f','ब':'b','भ':'bh','म':'m','य':'y','र':'r','ल':'l','व':'v','श':'sh','ष':'sh','स':'s','ह':'h','क़':'q','ख़':'kh','ग़':'g','ज़':'z','ड़':'r','ढ़':'rh','फ़':'f'},
+ DV_V={'अ':'a','आ':'a','इ':'i','ई':'i','उ':'u','ऊ':'u','ए':'e','ऐ':'ai','ओ':'o','औ':'au','ऑ':'o','ऋ':'ri'},DV_M={'ा':'a','ि':'i','ी':'i','ु':'u','ू':'u','े':'e','ै':'ai','ो':'o','ौ':'au','ॉ':'o','ृ':'ri','ॅ':'e'};
+function translit(q){return q.split(/\s+/).map(w=>{let o='';const a=[...w.normalize('NFC')];for(let i=0;i<a.length;i++){const c=a[i],n=a[i+1];
+ if(DV_C[c]){o+=DV_C[c];if(n==='्'){i++}else if(DV_M[n]){o+=DV_M[n];i++}else if(n&&(DV_C[n]||DV_V[n]))o+='a'}else if(DV_V[c])o+=DV_V[c];else if(c==='ं'||c==='ँ')o+='n';else if(!/[\u0900-\u097f]/.test(c))o+=c}return o}).join(' ')}
+const wds=q=>q.split(/[^a-z0-9؀-ۿऀ-ॿ]+/).filter(Boolean);
+function fzi(q,cands){const w=wds(q),wins=[];for(let i=0;i<w.length;i++)for(let l=1;l<=4&&i+l<=w.length;l++)wins.push([nk(w.slice(i,i+l).join('')),i]);
+ let best=null,bd=9,bl=0,bi=-1;
+ for(const c of cands){const k=nk(c);if(!k)continue;const dg=k.replace(/[^0-9]/g,''),t=k.length<4?0:k.length<7?1:2;
+  for(const [x,i] of wins){if(x.replace(/[^0-9]/g,'')!==dg)continue;let d=lev(k,x);if(d>t&&sk(k)===sk(x)&&sk(k).length>=3)d=t;
+   if(d<=t&&(d<bd||(d===bd&&k.length>bl))){bd=d;bl=k.length;best=c;bi=i}}}
+ return[best,bi]}
+const fz=(q,c)=>fzi(q,c)[0];
+function colHits(q){const out=[];H.forEach(h=>{const hl=h.toLowerCase();let i=-1;const p=hl?q.indexOf(hl):-1;if(p>=0)i=wds(q.slice(0,p)).length;else{const r=fzi(q,[h]);if(r[0]!==null)i=r[1]}if(i>=0)out.push({h,i})});
+ return out.filter(x=>!out.some(y=>y.h!==x.h&&y.h.toLowerCase().includes(x.h.toLowerCase()))).sort((a,b)=>a.i-b.i)}
+const STOP=new Set(['top','show','find','lowest','highest','average','pivot','month','year','total','count','max','min','sum','sheet','table','data','record','records','value']);
+const GSTOP=new Set([...STOP,'chart','pie','line','bar','graph','show','table','list','only','people','same','distinct','total','average','lowest','highest','by','and','of','the','for','wise','per','me','pivot','monthly','yearly','average','with','from','show']);
+/* voice often mishears a column name ("reason" for "region"): pick the closest-sounding category/date column */
+function guess(qt,taken,skip){const w=wds(qt);let best=null;w.forEach((x,i)=>{const k=nk(x);if(k.length<4||GSTOP.has(x)||skip.has(i))return;
+ H.forEach(h=>{if(taken.has(h)||!(T[h]==='cat'||T[h]==='date'))return;const hk=nk(h),sk2=x=>x.replace(/[aeiouy]/g,'').replace(/j/g,'g'),ka=sk2(k),ha=sk2(hk),r=Math.min(lev(k,hk)/Math.max(k.length,hk.length),ka.length>=3&&ha.length>=3&&ka===ha?.3:1);if(r<=.5&&(!best||r<best.r))best={h,i,r,w:x}})});return best}
+
+function runRules(txt){RES=true;INFO=[];HEARD=txt;BRAIN_USED='rules';let q=txt.toLowerCase().trim().replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[०-९]/g,d=>d.charCodeAt(0)-2406).replace(/\u093c/g,'');if(!q)return;
+ [[/\bsab(?:se|sey|si)\s+(?:jyada|zyada|jada|jyaada|zyaada|ziada|adhik|bada|badi|bade|achha|acha|achchha|upar)\b/g,' max '],[/\bsab(?:se|sey|si)\s+(?:kam|kum|chhota|chhoti|chota|choti|neeche)\b/g,' min '],
+  [/\b(?:pichhle|pichle|last)\s+mahine\b/g,' last month '],[/\bis\s+mahine\b/g,' this month '],[/\bke\s+(?:hisab|hisaab|anusar|mutabik)\s+se\b/g,' by '],
+  [/\b(?:kitna|kitni)\b/g,' how much '],[/\b(?:kitne|ginti)\b/g,' how many '],[/\b(?:kul|jod)\b/g,' total '],[/\b(?:ausat|aust|average)\b/g,' average '],[/\b(?:mahina|mahine|mahinewar|maheene|mahinawar)\b/g,' month '],[/\b(?:saal|varsh|salana)\b/g,' year '],
+  [/\bek\s+(?:jaisi|jaisa|jaise|hi)\b|\bsamaan\b/g,' same '],[/\balag[\s-]?alag\b/g,' distinct '],[/\b(?:logon|logo|log|karmachari|karmchari)\b/g,' people '],[/\b(?:kiski|kiska|kiske|kaun|kisne|kisko)\b/g,' who '],
+  [/\b(?:wapas|vapas|peeche)\b/g,' back '],[/\b(?:sirf|keval)\b/g,' only '],[/\b(?:poori|puri|full)\s+report\b/g,' full report '],[/\b(?:hai|hain|ka|ki|ke|ko|me|mein|mai|dikhao|batao|bataiye|dikhaiye|kya|aur|wala|wali|wale)\b/g,' ']].forEach(([r,t])=>q=q.replace(r,t));q=q.replace(/\s+/g,' ').trim();
+ if(/[\u0900-\u097f]/.test(q)){[[/एक\s*जैस\S*|एक\s+ही|समान/g,' same '],[/सबसे\s+कम|कम\s+से\s+कम/g,' lowest '],[/सबसे\s+(?:ज्यादा|अधिक|बड\S*|अच्छ\S*)/g,' top '],[/अलग[-\s]अलग/g,' distinct '],[/के\s+(?:हिसाब|अनुसार)\s+से/g,' by '],[/बंद\s+करो|पीछे\s+जाओ/g,' back ']].forEach(([r,t])=>q=q.replace(r,t))}
+ if(/[\u0900-\u097f]/.test(q))q=q.split(/\s+/).map(w=>/[\u0900-\u097f]/.test(w)?w+' '+translit(w):w).join(' ');
+ if(/zoom out|\bback\b|\bclose\b|تصغير|رجوع|إغلاق|اغلاق|عودة|वापस|पीछे जाओ|बंद करो/.test(q)){closeZ();DID='Zoom out to dashboard';return}
+ if(/^(dashboard|reset|لوحة|إعادة|اعادة|डैशबोर्ड)/.test(q)){closeZ();DID='Back to dashboard';return}
+ const sw=q.match(/^(?:open |show |go to )?(?:sheet|ورقة|الورقة|شيت|शीट)\s+(.+?)(?:\s+(?:खोलो|दिखाओ))?$/);
+ if(sw&&TABLES.length>1){const t=/^(all|combined|linked|كل|الكل|جميع)/.test(sw[1])?0:TABLES.findIndex(x=>x.name===fz(sw[1],TABLES.map(y=>y.name)));if(t>=0){closeZ();useTable(t);say('Data: '+TABLES[t].name);DID='Opened data: '+TABLES[t].name;return}}
+ const N=cols('num'),C=cols('cat'),used=new Set();let rows=R,tags=[],qn=q,LKP='';
+ C.forEach(c=>{const vals=[...new Set(R.map(r=>String(r[c])))];const v=fz(q,vals);if(v!==null){rows=rows.filter(r=>String(r[c])===v);tags.push(c+' = '+v);INFO.push({c,h:'Filter: '+c+' = '+v});used.add(c);qn=qn.split(v.toLowerCase()).join(' ')}});
+ cols('text').concat(cols('id')).forEach(c=>{if(!LK[c]){LK[c]=new Map();R.forEach(r=>{const k=nk(r[c]);if(k.length>=2&&!LK[c].has(k))LK[c].set(k,String(r[c]))})}
+  const w=wds(qn);let hit=null;
+  outer:for(let l=Math.min(4,w.length);l>=1;l--)for(let i=0;i+l<=w.length;i++){const k=nk(w.slice(i,i+l).join(''));if((k.length>=3||/\d/.test(k))&&LK[c].has(k)&&!HK.has(k)&&!STOP.has(k)){hit=[LK[c].get(k),w.slice(i,i+l)];break outer}}
+  if(hit){const hk=nk(hit[0]);rows=rows.filter(r=>nk(r[c])===hk);tags.push(c+' = '+hit[0]);INFO.push({c,h:'Lookup: '+c+' = '+hit[0]});used.add(c);LKP=LKP||hit[0];hit[1].forEach(x=>qn=qn.replace(x,' '))}});
+ const DC=cols('date')[0];if(DC){const now=new Date(),MO=[['january|jan','يناير|كانون الثاني'],['february|feb','فبراير|شباط'],['march|mar','مارس|آذار'],['april|apr','أبريل|ابريل|نيسان'],['may','مايو'],['june|jun','يونيو|يونيه|حزيران'],['july|jul','يوليو|يوليه|تموز'],['august|aug','أغسطس|اغسطس'],['september|sept|sep','سبتمبر|أيلول'],['october|oct','أكتوبر|اكتوبر|تشرين الأول'],['november|nov','نوفمبر|تشرين الثاني'],['december|dec','ديسمبر|كانون الأول']];let f=null,lb='';
+ const m=q.match(/(?:last|past) +([0-9]+) +days?/)||q.match(/آخر *([0-9]+) *(?:يوم|أيام)/);
+ if(m){const n=+m[1],from=new Date(now.getTime()-n*864e5);f=d=>d>=from&&d<=now;lb='last '+n+' days';qn=qn.replace(m[0],' ')}
+ else if(/this month|هذا الشهر/.test(q)){f=d=>d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();lb='this month'}
+ else if(/last month|الشهر الماضي/.test(q)){const l=new Date(now.getFullYear(),now.getMonth()-1,1);f=d=>d.getMonth()===l.getMonth()&&d.getFullYear()===l.getFullYear();lb='last month'}
+ else{const ym=q.match(/(?:^|[^0-9])(20[0-9][0-9])(?:[^0-9]|$)/),y=ym?ym[1]:'';const mi=MO.findIndex(x=>new RegExp('(^|[^a-z])('+x[0]+')($|[^a-z])').test(q)||x[1].split('|').some(w=>q.includes(w)));
+  if(mi>=0||y){f=d=>(mi<0||d.getMonth()===mi)&&(!y||d.getFullYear()===+y);lb=(mi>=0?MO[mi][0].split('|')[0]:'')+' '+y;if(y)qn=qn.replace(y,' ')}}
+ if(f){rows=rows.filter(r=>r[DC] instanceof Date&&f(r[DC]));tags.push('Date: '+lb.trim());INFO.push({c:DC,h:'Date filter on '+DC+': '+lb.trim()})}}
+ const qt=qn.replace(/this month|last month|هذا الشهر|الشهر الماضي/g,' ').replace(/\b(same|seem|sam|similar|duplicates?|repeated|common|identical|shared?|equal|people|persons?|ppl|have|hve|has|many|unique|distinct|different)\b/g,' ');
+ const hits=colHits(qt),mc=hits.map(x=>x.h),nc=mc.find(h=>T[h]==='num')||N[0];
+ let dims=hits.filter(x=>(T[x.h]==='cat'||T[x.h]==='date')&&!used.has(x.h)).map(x=>({h:x.h,i:x.i,m:'month'}));
+ const tw=wds(qt),ti=tw.findIndex(w=>/^(month|months|monthly|شهر|الشهر|شهري|اشهر|أشهر|الأشهر|महीना|महीने|महीनेवार|मासिक)$/.test(w)),yi=tw.findIndex(w=>/^(year|years|yearly|annual|سنة|السنة|سنوي|عام|العام|سنوات|साल|वर्ष|सालाना)$/.test(w));
+ if(DC){const dd=dims.find(d=>d.h===DC);if(yi>=0){if(dd)dd.m='year';else dims.push({h:DC,i:yi,m:'year'})}else if(ti>=0&&!dd)dims.push({h:DC,i:ti,m:'month'})}
+ if(/pivot|محوري|بيفوت|matrix|\bby\b|wise|\bper\b|حسب|بحسب|لكل|हिसाब|अनुसार|वाइज|प्रति|पिवट/.test(q)){const skip=new Set(hits.map(x=>x.i));let g;
+  while(dims.length<2&&(g=guess(qt,new Set([...used,...dims.map(d=>d.h)]),skip))){dims.push({h:g.h,i:g.i,m:'month'});skip.add(g.i);INFO.push({c:'',h:'Heard "'+g.w+'" → '+g.h})}}
+ dims.sort((a,b)=>a.i-b.i);
+ let AG=/average|\bavg\b|\bmean\b|متوسط|معدل|औसत|एवरेज/.test(q)?'avg':/\btotal\b|\bsum\b|how much|مجموع|إجمالي|اجمالي|कुल|टोटल|जोड़/.test(q)&&cols('num').some(h=>colHits(q).some(x=>x.h===h))?'sum':/\bcount\b|how many|number of|عدد|\bكم\b|कितने|कितनी|कितना|गिनती|संख्या/.test(q)?'count':/\bmax(imum)?\b|أقصى|اقصى|अधिकतम/.test(q)?'max':/\bmin(imum)?\b|أدنى|ادنى|न्यूनतम/.test(q)?'min':/\btotal\b|\bsum\b|مجموع|إجمالي|اجمالي|कुल|टोटल|जोड़/.test(q)?'sum':null;if(!AG&&!dims.length&&/\b(highest|biggest|largest|maximum)\b/.test(q))AG='max';if(!AG&&!dims.length&&/\b(lowest|smallest|minimum)\b/.test(q))AG='min';
+ let vk=AG||(nc&&T[nc]==='num'?'sum':'count');const vn=vk!=='count'&&nc?nc:null;if(!vn)vk='count';
+ const num=(qn.replace(/[a-z]+[0-9]+/g,' ').match(/\d+/)||[])[0];
+ const asc=/\blow|\bmin|least|bottom|أقل|اقل|الأقل|أدنى|ادنى|सबसे कम|कम से कम|न्यूनतम/.test(q),desc=/\btop\b|high|\bmax|best|most|أعلى|اعلى|أكبر|اكبر|الأكثر|أفضل|افضل|أعلي|टॉप|सबसे ज्यादा|सबसे अधिक|सबसे बड|सबसे अच्छ|अधिकतम/.test(q);
+ const tg=tags.length?'  ('+tags.join(', ')+')':'';
+ /* people / same-value / distinct questions */
+ const PPL=/\b(people|persons?|ppl|employees?|staff|members?|customers?|clients?|workers?|users?)\b|موظف|الموظفين|اشخاص|أشخاص|عملاء|العملاء|लोग|लोगों|कर्मचारी|ग्राहक/.test(q);
+ const ent=PPL?(H.find(h=>/name|اسم/i.test(h)&&T[h]!=='num'&&T[h]!=='date')||H.find(h=>/emp|employee|staff|customer|client|person|موظف|عميل/i.test(h))||null):null;
+ const SAME=/\b(same|seem|sam|similar|duplicates?|repeated|common|identical|shared?|equal)\b|نفس|مكرر|متشابه|مشترك|एक जैस|समान|एक ही/.test(q);
+ const DIST=/\b(unique|distinct|different)\b|مختلف|فريد|अलग-अलग|अलग अलग|यूनिक/.test(q);
+ const tcol=mc.find(h=>!used.has(h)&&h!==ent&&!(ent&&nk(h)===nk(ent)));
+ if(SAME&&tcol)return sameView(rows,tcol,ent,tg);
+ if(DIST&&tcol)return distinctView(rows,tcol,tg);
+ if(PPL&&ent&&vk==='count'&&!dims.length&&!desc&&!asc)return peopleView(rows,ent,tg);
+ if(/\b(report|summary|overview)\b|تقرير|ملخص|रिपोर्ट|सारांश/.test(q))return reportView(rows,tg);
+ /* pivot: two dimensions, or the word pivot */
+ if(/pivot|محوري|بيفوت|matrix/.test(q)&&dims.length<2){const uq=c=>new Set(R.map(r=>String(r[c]))).size,pool=C.filter(c=>!used.has(c)&&!dims.some(d=>d.h===c)).sort((x,y)=>(idLike(x)-idLike(y))||((uq(x)<3)-(uq(y)<3))||(uq(x)-uq(y))).map(c=>({h:c,m:'month',i:99,auto:1}));
+  if(DC&&!dims.some(d=>d.h===DC))pool.splice(dims.length===1?0:1,0,{h:DC,m:'month',i:99});
+  while(dims.length<2&&pool.length){const p=pool.shift();dims.push(p);if(p.auto)INFO.push({c:'',h:'Auto-picked: '+p.h})}}
+ if(dims.length>=2)return openPivot(rows,dims[0],dims[1],vn,vk,tg,{asc,num});
+ const d1=dims[0];
+ if(d1&&(/wise|\bby\b|\bper\b|group|حسب|بحسب|لكل|مجموعة|हिसाब|अनुसार|वाइज|प्रति/.test(q)||AG||(!tags.length&&!desc&&!asc&&T[d1.h]==='cat'))){
+  let g=group(rows,d1.h,vn,vk,d1.m);if(T[d1.h]==='date'&&!desc&&!asc)g.sort((a,b)=>a[0]<b[0]?-1:1);if(asc)g.reverse();g=g.slice(0,+num||(T[d1.h]==='date'?60:12));
+  INFO.push({c:d1.h,h:'Grouped by '+dimName(d1)});if(vn)INFO.push({c:vn,h:lab(vk,vn)});
+  return openGroup(lab(vk,vn)+' by '+dimName(d1)+tg,g,dimName(d1),lab(vk,vn),/\bpie\b|دائري|पाई/.test(q)?'pie':/\bline\b|خطي|लाइन/.test(q)?'line':null)}
+ let title=txt;
+ if(AG&&vn&&(AG==='max'||AG==='min')){const WHO=/\b(who|whose|whom)\b|من |مين|कौन|किस/.test(q),pc=WHO?nameCol():null;rows=[...rows].sort((a,b)=>AG==='min'?(+a[vn]||0)-(+b[vn]||0):(+b[vn]||0)-(+a[vn]||0));
+  if(pc){const seen=new Set();rows=rows.filter(r=>{const k=keyv(r[pc]);if(seen.has(k))return false;seen.add(k);return true});INFO.push({c:pc,h:'One row per '+pc})}rows=rows.slice(0,+num||1);
+  title=(AG==='min'?'Lowest ':'Highest ')+vn+': '+(rows[0]?nf(+rows[0][vn]||0):'—')+(rows[0]&&nameCol()&&/\b(who|whose|whom)\b|من |مين|कौन|किस/.test(q)?' — '+rows[0][nameCol()]:'');SPOKEN=title;INFO.push({c:vn,h:(AG==='min'?'Minimum of ':'Maximum of ')+vn})}
+ else if(AG&&!desc&&!asc&&!num){const v=agg(rows.map(r=>vn?r[vn]:1),vk);title=lab(vk,vn)+' = '+nf(v);if(vn)INFO.push({c:vn,h:lab(vk,vn)});SPOKEN=title}
+ else if(desc||asc||num){if(nc){rows=[...rows].sort((a,b)=>asc?(+a[nc]||0)-(+b[nc]||0):(+b[nc]||0)-(+a[nc]||0))}rows=rows.slice(0,+num||10);title=(asc?'Lowest ':'Top ')+rows.length+' — '+(nc||'');if(nc)INFO.push({c:nc,h:(asc?'Sorted lowest first by ':'Sorted highest first by ')+nc})}
+ else if(tags.length&&mc.some(h=>!used.has(h))){const sc=mc.filter(h=>!used.has(h)),fv=v=>v instanceof Date?v.toLocaleDateString():v;sc.forEach(h=>INFO.push({c:h,h:'Showing '+h}));
+  const one=sc.filter(h=>new Set(rows.map(r=>keyv(r[h]))).size===1);if(rows.length&&one.length)title=(LKP||tags.map(t=>t.split(' = ').pop()).join(', '))+' → '+one.map(h=>h+': '+fv(rows[0][h])).join(', ')}
+ else if(!tags.length&&mc.length){mc.forEach(h=>INFO.push({c:h,h:'Showing '+h}));INFO.push({c:'',h:L('Only understood the column — try: top 10 ','فهمت العمود فقط — جرّب: أعلى 10 ','सिर्फ़ column समझ आया — आज़माएँ: top 10 ')+mc[0]});title=L('Showing ','عرض ','दिखा रहे हैं: ')+mc.join(', ');rows=[...rows]}
+ else if(!tags.length&&!mc.length){const kw=q.split(/\s+/).filter(w=>w.length>1);const hit=R.filter(r=>kw.some(w=>H.some(h=>String(r[h]).toLowerCase().includes(w))));if(hit.length&&hit.length<R.length){rows=hit;title='Search: '+txt;INFO.push({c:'(all columns)',h:'Text search in all columns: '+kw.join(' ')})}else{RES=false;say(L('Command not understood. Try: top 10 …','لم أفهم الأمر. جرّب: أعلى 10 …','Command समझ नहीं आई। आज़माएँ: top 10 …'));return}}
+ openZ(title+tg,rows,mc)}
+
+
+/* ---------- AI brain: Claude turns any wording into a plan; the plan runs here on the user's PC ---------- */
+let SAMPLE=null,TTS=null,DICT=null,DL=null;
+if(window.claude&&window.claude.use){window.claude.use('sample').then(s=>{SAMPLE=s;drawBrain()}).catch(()=>{});window.claude.use('tts').then(t=>{TTS=t}).catch(()=>{});
+ window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{});window.claude.use('dictation').then(d=>{DICT=d;if(d)wireDict(d)}).catch(()=>{})}
+const ST=()=>store.get('set',{on:1,key:'',srv:'',mod:'claude-haiku-5-5'});
+function brain(){const s=ST();if(!+s.on)return'rules';if(SAMPLE)return'claude';if(s.srv||s.key)return'api';return'rules'}
+function drawBrain(){const b=brain();$('bdot').className='dot'+(b==='rules'?'':' ai');
+ $('btxt').innerHTML=b==='claude'?'<b>'+L('AI: Claude (built in)','الذكاء الاصطناعي: Claude (مدمج)','AI: Claude (अंदर ही)')+'</b> — '+L('understands any wording, follow-ups and Arabic','يفهم أي صياغة والأسئلة المتابعة والعربية','कोई भी शब्द, आगे के सवाल, हिंदी और Arabic समझता है'):b==='api'?'<b>'+L('AI: Claude API','الذكاء الاصطناعي: Claude API','AI: Claude API')+'</b> — '+esc(ST().srv?L('via your server','عبر خادمك','आपके server से'):ST().mod):'<b>'+L('Offline rules','قواعد بدون إنترنت','Offline नियम')+'</b> — '+L('add an API key in ⚙ for full AI understanding','أضف مفتاح API في ⚙ لفهم كامل','पूरी AI समझ के लिए ⚙ में API key डालें')}
+function schema(){return H.map(h=>{const t=T[h];let ex='';if(t==='cat'){const v=[...new Set(R.map(r=>String(r[h])))].slice(0,30);ex=' values: '+JSON.stringify(v)}else if(t==='num'){const n=R.map(r=>+r[h]).filter(isFinite);ex=' range '+Math.min(...n.slice(0,5000))+'..'+Math.max(...n.slice(0,5000))}else if(t==='date'){const d=R.map(r=>r[h]).filter(x=>x instanceof Date).map(x=>+x);if(d.length){const y=x=>{const D=new Date(x);return D.getFullYear()+'-'+(D.getMonth()+1)+'-'+D.getDate()};ex=' from '+y(Math.min(...d.slice(0,5000)))+' to '+y(Math.max(...d.slice(0,5000)))}}else ex=' e.g. '+JSON.stringify(R.slice(0,3).map(r=>String(r[h]).slice(0,30)));return'- "'+h+'" ('+t+')'+ex}).join('\n')}
+function prompt(txt){const today=new Date();return`You turn a spoken or typed question about a spreadsheet into a JSON plan that a local program runs. Reply with ONE JSON object only, no other text.
+Data: "${TABLES[CUR].name}", ${R.length} rows. Other data views: ${JSON.stringify(TABLES.map(t=>t.name))}. Today: ${today.getFullYear()}-${today.getMonth()+1}-${today.getDate()}.
+Columns (exact names, type, examples):
+${schema()}
+Previous plan (use it for follow-ups like "now only Dubai", "as pie chart", "and by month"; start fresh if the question is new): ${LASTP?JSON.stringify(LASTP):'none'}
+Question (speech recognition may mishear words, e.g. "reason"="region", "seem"="same"; it may be in English, Arabic, Hindi, Hinglish (Hindi in Latin letters, e.g. "sabse jyada salary kiski hai" = whose salary is highest) or any other language, and column names may be spoken in another script, e.g. Hindi "रीजन"="Region", "रेवेन्यू"="Revenue"): ${JSON.stringify(txt)}
+Plan fields:
+{"action": one of "records"|"value"|"group"|"pivot"|"same"|"distinct"|"report"|"add_column"|"open_sheet"|"zoom_out"|"unknown",
+ "filters":[{"col":"<column>","op":"eq|neq|in|gt|gte|lt|lte|contains|month|year|last_days|between","value":<value or array>,"year":<optional with month>}],
+ "rows":{"col":"<column>","bucket":"none|day|month|quarter|year"}, "cols":{"col":"<column>","bucket":"..."},
+ "value":{"col":"<number column or null>","agg":"sum|avg|count|min|max|distinct"},
+ "target":"<column for same/distinct>", "entity":"<column that identifies a person/customer, when the question counts people>",
+ "sort":"desc|asc|null","limit":<number or null>,"show":["<columns to highlight>"],"chart":"bar|line|pie|doughnut|null",
+ "new_column":{"name":"<name>","formula":"<arithmetic using [Column] names, e.g. [Profit]/[Revenue]*100>"},
+ "sheet":"<data view name>","title":"<short title in the question's language>","explain":"<one short line: how you understood it, in the question's language>"}
+Rules: records=list rows (top/lowest N: sort+limit+value.col). value=one number (max/min shows the record; for "who/whose/kiski/من" questions set entity to the person column so each person appears once). group=one dimension in rows. pivot=rows AND cols. same="how many have the same X" (target X; entity for people). distinct="how many different X". report=full summary. Match misheard words to the closest column or value. Use only listed column names and values. Months are 1-12. If impossible, action "unknown" with explain.`}
+async function askAI(txt){const p=prompt(txt),b=brain();let text='';
+ if(b==='claude'){const r=await SAMPLE(p,{modelTier:'quick',cache:false});text=r.text}
+ else{const s=ST(),url=s.srv||'https://api.anthropic.com/v1/messages',h={'content-type':'application/json'};
+  if(!s.srv){h['x-api-key']=s.key;h['anthropic-version']='2023-06-01';h['anthropic-dangerous-direct-browser-access']='true'}
+  const r=await fetch(url,{method:'POST',headers:h,body:JSON.stringify({model:s.mod||'claude-haiku-5-5',max_tokens:900,messages:[{role:'user',content:p}]})});
+  if(!r.ok)throw new Error('API '+r.status+' '+(await r.text()).slice(0,160));const j=await r.json();text=(j.content||[]).map(c=>c.text||'').join('')||j.text||''}
+ const m=text.match(/\{[\s\S]*\}/);if(!m)throw new Error('AI gave no plan');return JSON.parse(m[0])}
+const col=c=>{if(!c)return null;if(H.includes(c))return c;const f=H.find(h=>nk(h)===nk(c));return f||fz(String(c).toLowerCase(),H)};
+const toD=v=>{if(v instanceof Date)return v;const m=String(v).match(/(\d{4})-(\d{1,2})-(\d{1,2})/);return m?new Date(+m[1],m[2]-1,+m[3]):new Date(v)};
+function applyF(rows,fs,tags){const now=new Date();(fs||[]).forEach(f=>{const c=col(f.col);if(!c)return;const v=f.value,op=f.op||'eq',isD=T[c]==='date';let fn,lb;
+ const eq=(x,y)=>nk(x)===nk(y)||(y!==''&&y!=null&&!isNaN(+y)&&+x===+y);
+ if(op==='eq'){fn=r=>eq(r[c],v);lb='= '+v}else if(op==='neq'){fn=r=>!eq(r[c],v);lb='≠ '+v}
+ else if(op==='in'){const a=[].concat(v);fn=r=>a.some(y=>eq(r[c],y));lb='in '+a.join(', ')}
+ else if(op==='contains'){fn=r=>String(r[c]).toLowerCase().includes(String(v).toLowerCase());lb='contains '+v}
+ else if(/^(gt|gte|lt|lte)$/.test(op)){const y=isD?+toD(v):+v,s={gt:'>',gte:'≥',lt:'<',lte:'≤'}[op];fn=r=>{const x=isD?(r[c] instanceof Date?+r[c]:NaN):+r[c];return isFinite(x)&&(op==='gt'?x>y:op==='gte'?x>=y:op==='lt'?x<y:x<=y)};lb=s+' '+v}
+ else if(op==='month'){fn=r=>r[c] instanceof Date&&r[c].getMonth()+1===+v&&(!f.year||r[c].getFullYear()===+f.year);lb='month '+v+(f.year?'/'+f.year:'')}
+ else if(op==='year'){fn=r=>r[c] instanceof Date&&r[c].getFullYear()===+v;lb='year '+v}
+ else if(op==='last_days'){const from=now-v*864e5;fn=r=>r[c] instanceof Date&&+r[c]>=from&&+r[c]<=+now;lb='last '+v+' days'}
+ else if(op==='between'){const a=[].concat(v),lo=isD?+toD(a[0]):+a[0],hi=isD?+toD(a[1])+864e5-1:+a[1];fn=r=>{const x=isD?+r[c]:+r[c];return x>=lo&&x<=hi};lb=a[0]+' → '+a[1]}
+ if(!fn)return;rows=rows.filter(fn);tags.push(c+' '+lb);INFO.push({c,h:'Filter: '+c+' '+lb})});return rows}
+function execPlan(p){const A=p.action||'unknown';if(p.explain)INFO.push({c:'',h:'AI: '+p.explain,ai:1});
+ if(A==='unknown'){RES=false;say(p.explain||L('Not understood','لم أفهم','समझ नहीं आया'));return}
+ if(A==='zoom_out'){closeZ();DID='Zoom out to dashboard';return}
+ if(A==='open_sheet'){const t=TABLES.findIndex(x=>nk(x.name)===nk(p.sheet||''))>=0?TABLES.findIndex(x=>nk(x.name)===nk(p.sheet)):TABLES.findIndex(x=>x.name===fz(String(p.sheet||'').toLowerCase(),TABLES.map(y=>y.name)));if(t<0){RES=false;return}closeZ();useTable(t);DID='Opened data: '+TABLES[t].name;SPOKEN=DID;LASTP=null;return}
+ if(A==='add_column')return addColumn(p.new_column||{});
+ const tags=[];let rows=applyF(R,p.filters,tags);const tg=tags.length?'  ('+tags.join(', ')+')':'';
+ const vc=col(p.value&&p.value.col),ag=(p.value&&p.value.agg)||(vc?'sum':'count'),vn=ag==='count'?null:vc,vk=vn?ag:'count',lim=+p.limit||0,show=(p.show||[]).map(col).filter(Boolean);
+ const ttl=x=>(p.title||x)+tg;
+ if(A==='report')return reportView(rows,tg);
+ if(A==='same'){const t=col(p.target)||show[0];if(!t){RES=false;return}return sameView(rows,t,col(p.entity),tg)}
+ if(A==='distinct'){const t=col(p.target)||show[0];if(!t){RES=false;return}const e=col(p.entity);return e&&nk(e)===nk(t)?peopleView(rows,e,tg):distinctView(rows,t,tg)}
+ if(A==='pivot'){const a=col(p.rows&&p.rows.col),b=col(p.cols&&p.cols.col);if(!a||!b){RES=false;return}return openPivot(rows,{h:a,m:p.rows.bucket},{h:b,m:p.cols.bucket},vn,vk,tg,{asc:p.sort==='asc',num:lim,chart:p.chart})}
+ if(A==='group'){const a=col(p.rows&&p.rows.col);if(!a){RES=false;return}const d={h:a,m:p.rows.bucket};let g=group(rows,a,vn,vk,d.m);
+  if(T[a]==='date'&&p.sort!=='desc'&&p.sort!=='asc')g.sort((x,y)=>x[0]<y[0]?-1:1);if(p.sort==='asc')g.reverse();if(lim)g=g.slice(0,lim);
+  INFO.push({c:a,h:'Grouped by '+dimName(d)});if(vn)INFO.push({c:vn,h:lab(vk,vn)});return openGroup(ttl(lab(vk,vn)+' by '+dimName(d)),g,dimName(d),lab(vk,vn),p.chart&&p.chart!=='null'?p.chart:null)}
+ if(A==='value'){if((ag==='max'||ag==='min')&&vc){const pe=col(p.entity);rows=[...rows].sort((a,b)=>ag==='min'?(+a[vc]||0)-(+b[vc]||0):(+b[vc]||0)-(+a[vc]||0));if(pe){const sn=new Set();rows=rows.filter(r=>{const k=keyv(r[pe]);if(sn.has(k))return false;sn.add(k);return true});show.unshift(pe)}rows=rows.slice(0,lim||1);INFO.push({c:vc,h:(ag==='min'?'Minimum of ':'Maximum of ')+vc});
+   const t=(pe&&rows[0]?rows[0][pe]+' — ':'')+(ag==='min'?L('Lowest ','أدنى ','सबसे कम '):L('Highest ','أعلى ','सबसे ज़्यादा '))+vc+': '+(rows[0]?nf(+rows[0][vc]||0):'—');SPOKEN=t;return openZ(t+tg,rows,[vc,...show])}
+  const e=col(p.entity);const v=e&&vk==='count'?new Set(rows.map(r=>keyv(r[e]))).size:agg(rows.map(r=>vn?r[vn]:1),vk);if(vn)INFO.push({c:vn,h:lab(vk,vn)});
+  const t=(p.title?p.title+': ':(e&&vk==='count'?L('People','الأشخاص','लोग'):lab(vk,vn))+' = ')+nf(v);SPOKEN=t+tg;return openZ(t+tg,rows,show)}
+ /* records */
+ const sc=vc||show.find(h=>T[h]==='num');if(sc&&(p.sort==='asc'||p.sort==='desc')){rows=[...rows].sort((a,b)=>p.sort==='asc'?(+a[sc]||0)-(+b[sc]||0):(+b[sc]||0)-(+a[sc]||0));INFO.push({c:sc,h:(p.sort==='asc'?'Sorted lowest first by ':'Sorted highest first by ')+sc})}
+ if(lim)rows=rows.slice(0,lim);show.forEach(h=>INFO.push({c:h,h:'Showing '+h}));
+ const one=show.filter(h=>rows.length&&new Set(rows.map(r=>keyv(r[h]))).size===1);if(one.length&&rows.length&&tags.length)SPOKEN=(p.title||'')+' '+one.map(h=>h+': '+(rows[0][h] instanceof Date?rows[0][h].toLocaleDateString():rows[0][h])).join(', ');
+ openZ(ttl(L('Records','السجلات','रिकॉर्ड')),rows,show)}
+/* new column from a safe arithmetic formula: [Col] names, numbers, + - * / ( ) */
+function addColumn(nc){const name=String(nc.name||'New column').slice(0,60),f=String(nc.formula||'');const refs=[];
+ const expr=f.replace(/\[([^\]]+)\]/g,(m,c)=>{const k=col(c);if(!k)throw new Error('Unknown column '+c);refs.push(k);return'v['+(refs.length-1)+']'});
+ if(!refs.length||!/^[\sv\[\]\d.+\-*/()]*$/.test(expr)){RES=false;say(L('Formula not allowed: ','صيغة غير مسموحة: ','यह formula मान्य नहीं: ')+f);return}
+ const fn=new Function('v','const r=('+expr+');return isFinite(r)?Math.round(r*100)/100:""');
+ TABLES[CUR].rows.forEach(r=>{r[name]=fn(refs.map(k=>+r[k]||0))});if(!H.includes(name))H.push(name);profile();build();
+ INFO.push({c:name,h:'New column '+name+' = '+f});SPOKEN=L('Added column ','تمت إضافة العمود ','नया column जोड़ा: ')+name;openZ(L('Added column: ','عمود جديد: ','नया column: ')+name,R.slice(0,200),[name,...refs])}
+
+/* ---------- running a command: AI first, offline rules as backup ---------- */
+const LOG=[];let BUSY=false;
+async function exec(txt,src){txt=String(txt||'').trim();if(!txt||BUSY)return;BUSY=true;DID='';RES=true;SPOKEN='';INFO=[];HEARD=txt;let via='rules',note='';
+ const b=brain();$('bdot').className='dot busy';say(L('Thinking…','جارٍ التفكير…','सोच रहा हूँ…'));
+ try{if(b!=='rules'){try{const p=await askAI(txt);via='ai';HEARD=txt;execPlan(p);if(RES&&p.action!=='zoom_out'&&p.action!=='open_sheet'&&p.action!=='add_column')LASTP=p}
+   catch(e){note=L('AI unavailable (','الذكاء الاصطناعي غير متاح (','AI उपलब्ध नहीं (')+(e.code||e.message||e)+L(') — used offline rules',') — تم استخدام القواعد',') — offline नियम इस्तेमाल हुए');INFO=[];RES=true;DID='';SPOKEN='';runRules(txt)}}
+  else runRules(txt)}catch(e){RES=false;note=String(e.message||e)}
+ BUSY=false;drawBrain();
+ LOG.unshift({t:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}),src,txt,ok:RES,via,did:RES?(DID||'Done')+(note?' · '+note:''):(note||L('Not understood — nothing executed','لم أفهم — لم يُنفَّذ شيء','समझ नहीं आया — कुछ नहीं चला'))});LOG.length=Math.min(LOG.length,50);drawLog();
+ if(RES){say(SPOKEN||DID);speakOut(SPOKEN||DID)}else if(note)say(note)}
+function drawLog(){const ok=LOG.filter(l=>l.ok).length,fv=store.get('fav',[]),h=LOG.map((l,i)=>'<li><span class="t">'+l.t+'</span><span>'+(l.src==='voice'?'🎤':'⌨️')+' <b class="'+(l.ok?'ok':'no')+'">'+(l.ok?'✓':'✗')+'</b>'+(l.via==='ai'?' <small>AI</small>':'')+'</span><span class="h" dir="auto" data-i="'+i+'" title="Run again">'+L('Heard: ','سُمِع: ','सुना: ')+esc(l.txt)+'</span><button class="st" data-f="'+i+'" aria-label="Favourite">'+(fv.includes(l.txt)?'★':'☆')+'</button><span class="d" dir="auto">'+L('Executed: ','نُفِّذ: ','चलाया: ')+esc(l.did)+'</span></li>').join('')||'<li><span></span><span></span><span class="d">'+L('No commands yet','لا توجد أوامر بعد','अभी कोई command नहीं')+'</span></li>';
+ ['log1','log2'].forEach(i=>$(i).innerHTML=h);['ls1','ls2'].forEach(i=>$(i).textContent=L('Command log — '+LOG.length+' heard, '+ok+' executed','سجل الأوامر — '+LOG.length+' مسموع، '+ok+' منفَّذ','Command log — '+LOG.length+' सुनी, '+ok+' चलीं'));drawFav()}
+['log1','log2'].forEach(i=>$(i).onclick=e=>{const f=e.target.closest('[data-f]');if(f){toggleFav(LOG[+f.dataset.f].txt);return}const h=e.target.closest('[data-i]');if(h){const l=LOG[+h.dataset.i];$('cmd').value=l.txt;exec(l.txt,'typed')}});
+function toggleFav(t){let f=store.get('fav',[]);f=f.includes(t)?f.filter(x=>x!==t):[t,...f].slice(0,12);store.set('fav',f);drawLog()}
+function drawFav(){const f=store.get('fav',[]);$('favs').innerHTML=f.length?'<span>★ '+L('Favourites','المفضلة','Favourites')+'</span>'+f.map((t,i)=>'<button data-q="'+i+'" dir="auto">'+esc(t)+'</button>').join(''):''}
+$('favs').onclick=e=>{const b=e.target.closest('[data-q]');if(b)exec(store.get('fav',[])[+b.dataset.q],'typed')};
+$('fav').onclick=()=>{if(HEARD){toggleFav(HEARD);say(L('Saved to favourites','تم الحفظ في المفضلة','Favourites में सेव हुआ'))}};
+$('go').onclick=()=>exec($('cmd').value,'typed');$('cmd').onkeydown=e=>{if(e.key==='Enter')exec($('cmd').value,'typed')};
+$('go2').onclick=()=>{exec($('cmd2').value,'typed');$('cmd2').value=''};$('cmd2').onkeydown=e=>{if(e.key==='Enter'){exec($('cmd2').value,'typed');$('cmd2').value=''}};
+$('out').onclick=closeZ;
+
+/* ---------- export ---------- */
+async function saveFile(name,data){if(DL){try{await DL.save({filename:name,data});say(L('Saved ','تم الحفظ ','सेव हुआ ')+name)}catch(e){say(e&&e.code==='declined'?L('Download cancelled','تم إلغاء التنزيل','Download रद्द'):L('Could not save here — download the HTML and open it in Chrome','تعذر الحفظ هنا','यहाँ सेव नहीं हो सका — HTML download करके Chrome में खोलें'))}return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);say(L('Saved ','تم الحفظ ','सेव हुआ ')+name)}
+$('xl').onclick=()=>{if(!EXP.length)return;const wb=XLSX.utils.book_new(),used=new Set();EXP.forEach(s=>{let n=String(s.name).replace(/[\\\/?*\[\]:]/g,' ').slice(0,28)||'Result';while(used.has(n))n=n.slice(0,26)+'_'+used.size;used.add(n);
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([s.head,...s.body.map(r=>r.map(v=>v==null?'':v))]),n)});saveFile((FNAME||'Result')+' - '+String($('zt').textContent.split(' — ')[0]).replace(/[^\w \-]/g,' ').trim().slice(0,40)+'.xlsx',new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'})))};
+$('cp').onclick=()=>{const t=EXP.map(s=>[s.name,s.head.join('\t'),...s.body.map(r=>r.map(v=>v instanceof Date?v.toLocaleDateString():v==null?'':v).join('\t'))].join('\n')).join('\n\n');
+ navigator.clipboard.writeText(t).then(()=>say(L('Table copied — paste into Excel','تم النسخ','Table कॉपी हुई — Excel में paste करें')),()=>say(L('Copy blocked by the browser','المتصفح منع النسخ','Browser ने कॉपी रोक दी')))};
+$('pdf').hidden=IN_CLAUDE;$('pdf').onclick=()=>{try{window.print()}catch(e){}};
+$('say').onclick=()=>speakOut(SPOKEN||$('zt').textContent,true);$('rdins').onclick=()=>speakOut(INS.join(' '),true);
+
+/* ---------- voice out ---------- */
+let SPK=store.get('spk',1);const drawSpk=()=>$('spk').classList.toggle('off',!SPK);drawSpk();
+$('spk').onclick=()=>{SPK=SPK?0:1;store.set('spk',SPK);drawSpk();if(!SPK){try{speechSynthesis.cancel()}catch(e){}if(TTS)try{TTS.stop()}catch(e){}}say(SPK?L('Voice reply on','الرد الصوتي مفعل','आवाज़ में जवाब चालू'):L('Voice reply off','الرد الصوتي متوقف','आवाज़ में जवाब बंद'))};
+function speakOut(t,force){if(!t||(!SPK&&!force))return;t=String(t).replace(/—/g,',').slice(0,1500);
+ if(TTS){TTS.speak(t,{language:LANGS[li].id}).catch(()=>{});return}
+ try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=LANGS[li].sr;speechSynthesis.speak(u)}catch(e){}}
+
+/* ---------- voice in: Claude dictation inside Claude, browser speech elsewhere ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let on=false,rec=null,timer=null,buf='',skip=0,last=0;
+function say(t){$('hint').textContent=t;$('hint2').textContent=t}
+function setMic(v){on=v;['mic','mic2'].forEach(i=>$(i).classList.toggle('on',v))}
+function fire(){const t=buf.trim();buf='';$('live').textContent='';if(t)exec(t,'voice');skip=last}
+function wireDict(d){d.onPartial(({text})=>{const s=(buf+' '+text).trim();$('cmd').value=s;$('live').textContent=s;clearTimeout(timer)});
+ d.onFinal(({text})=>{buf=(buf+' '+text).trim();$('cmd').value=buf;$('live').textContent=buf;clearTimeout(timer);timer=setTimeout(fire,2000)});
+ d.onState(({state})=>{if(state==='idle'&&on){setMic(false)}})}
+function start(){if(!on)return;rec=new SR();skip=0;last=0;rec.lang=LANGS[li].sr;rec.continuous=true;rec.interimResults=true;
+ rec.onresult=e=>{last=e.results.length;buf=Array.from(e.results).slice(skip).map(r=>r[0].transcript).join(' ').trim();$('cmd').value=buf;$('live').textContent=buf;clearTimeout(timer);timer=setTimeout(fire,2000)};
+ rec.onerror=e=>{if(e.error==='no-speech'||e.error==='aborted')return;const b=IN_CLAUDE?L('Mic is not available here. Download the HTML and open it in Chrome.','الميكروفون غير متاح هنا.','यहाँ mic उपलब्ध नहीं। HTML download करके Chrome में खोलें।'):L('Mic permission denied. Click the lock icon in the address bar, allow Microphone, then reload.','تم رفض إذن الميكروفون.','Mic की अनुमति नहीं मिली। Address bar में ताले पर click करके Microphone को Allow करें, फिर reload करें।');const m={'not-allowed':b,'service-not-allowed':b,'audio-capture':L('No microphone found.','لا يوجد ميكروفون.','कोई microphone नहीं मिला।'),'network':L('Voice needs an internet connection.','الصوت يحتاج إلى إنترنت.','आवाज़ के लिए internet चाहिए।')};setMic(false);say(m[e.error]||('Voice error: '+e.error))};
+ rec.onend=()=>{if(on)setTimeout(start,150)};
+ try{rec.start();say(L('Listening… speak, then pause 2 seconds','أستمع… تحدث ثم توقف ثانيتين','सुन रहा हूँ… बोलिए, फिर 2 सेकंड रुकिए'))}catch(x){}}
+$('mic').onclick=$('mic2').onclick=()=>{try{speechSynthesis.cancel()}catch(e){}
+ if(DICT){if(on){setMic(false);clearTimeout(timer);DICT.stop().then(()=>{if(buf)fire()}).catch(()=>{});return}setMic(true);buf='';DICT.start().catch(e=>{setMic(false);say(e&&e.code==='not_granted'?L('Microphone not allowed — type instead','الميكروفون غير مسموح','Mic की अनुमति नहीं — टाइप करें'):L('Mic could not start','تعذر تشغيل الميكروفون','Mic शुरू नहीं हो सका'))});say(L('Listening… speak, then pause 2 seconds','أستمع… تحدث ثم توقف ثانيتين','सुन रहा हूँ… बोलिए, फिर 2 सेकंड रुकिए'));return}
+ if(!SR){say(L('Voice is not supported in this browser. Use Chrome.','الصوت غير مدعوم. استخدم Chrome.','इस browser में आवाज़ नहीं चलती। Chrome इस्तेमाल करें।'));return}
+ if(on){setMic(false);clearTimeout(timer);try{rec.abort()}catch(x){}say(L('Mic off','الميكروفون متوقف','Mic बंद'))}else{setMic(true);start()}};
+['lsel','lsel2'].forEach(i=>$(i).onchange=e=>{li=+e.target.value;store.set('lang',li);if(on&&rec){try{rec.onresult=null;rec.abort()}catch(x){}}applyLang();if(R.length)build();say(('Language: '+LANGS[li].name))});
+
+/* ---------- settings ---------- */
+function openSet(){const s=ST();$('s_on').value=+s.on?'1':'0';$('s_key').value=s.key||'';$('s_srv').value=s.srv||'';$('s_mod').value=s.mod||'claude-haiku-5-5';$('s_msg').textContent='';
+ $('setnote').textContent=(SAMPLE?L('Inside Claude, AI already works without a key. The key below is for the downloaded HTML file and for customers. ','داخل Claude يعمل الذكاء الاصطناعي بدون مفتاح. ','Claude के अंदर AI बिना key के चलता है। नीचे की key download की हुई HTML और ग्राहकों के लिए है। '):'')+L('Privacy: only column names and a few example values are sent to Claude — never your full rows. All calculations run on this computer.','الخصوصية: تُرسل أسماء الأعمدة وبعض القيم فقط — لا تُرسل الصفوف كاملة. كل الحسابات تتم على هذا الجهاز.','Privacy: Claude को सिर्फ़ column के नाम और कुछ नमूना values भेजी जाती हैं — पूरी rows कभी नहीं। सारा हिसाब इसी computer पर होता है।');$('setm').hidden=false}
+$('set1').onclick=$('set2').onclick=openSet;$('s_close').onclick=()=>$('setm').hidden=true;
+const readSet=()=>({on:+$('s_on').value,key:$('s_key').value.trim(),srv:$('s_srv').value.trim(),mod:$('s_mod').value});
+$('s_save').onclick=()=>{store.set('set',readSet());$('setm').hidden=true;drawBrain();say(L('Settings saved','تم حفظ الإعدادات','सेटिंग्स सेव हुईं'))};
+$('s_test').onclick=async()=>{const old=ST();store.set('set',readSet());$('s_msg').textContent=L('Testing…','جارٍ الاختبار…','जाँच रहा हूँ…');
+ try{if(!R.length){FNAME='Sample data';load(demoData())}const p=await askAI('top 5 by the main number');$('s_msg').textContent='✓ '+L('Connected. AI understood: ','متصل. فهم الذكاء الاصطناعي: ','जुड़ गया। AI ने समझा: ')+(p.explain||p.action)}catch(e){$('s_msg').textContent='✗ '+(e.message||e);store.set('set',old)}drawBrain()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('setm').hidden)$('setm').hidden=true;else closeZ()}});
+
+li=Math.min(+store.get('lang',0)||0,LANGS.length-1);applyLang();drawBrain();
+window.__vd={exec,execPlan,runRules,load,demoData,combine,useTable,insights,get T(){return T},get H(){return H},get R(){return R},get EXP(){return EXP},get LOG(){return LOG},set LASTP(v){LASTP=v},prompt,setLang(v){li=v;applyLang()}};
+}
+</script></body></html>
