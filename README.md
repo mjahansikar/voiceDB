@@ -30,6 +30,8 @@ Speech engines mishear names: "Zubair" comes out as "Jubair" or "jubai", "Mohamm
 - when two values fit equally well it **asks** with tappable chips (and says the question aloud) instead of guessing
 - the choice is **remembered** in that browser, so the same mishearing goes straight through next time
 - the speech engine's alternative transcripts are tried, and the one that names something in the data is used
+- every substitution is shown at the top of the result and spoken: *You said "jubai" → I used "Al Zubair Trading LLC"* (names, region values and misheard column names like "amont" → Amount)
+- when nothing fits well enough, it offers the closest names in the file as buttons instead of "not understood"
 - the AI gets the sound-alike values in its prompt, and any name it returns that is not in the data is snapped to the closest-sounding value
 
 ## Files

@@ -38,7 +38,7 @@ h1{font-size:1.6rem;margin:8px 0 4px}p.s{color:var(--mu);margin:0 0 14px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
 .chips span,.chips button{background:var(--pn);border:1px solid var(--ln);border-radius:20px;padding:3px 10px;font:.85rem inherit;font-family:inherit;color:var(--mu)}
 .chips span.j{border-color:var(--b);color:var(--tx)}.chips span.w{border-color:var(--c);color:var(--tx)}.chips span.okq{border-color:var(--g);color:var(--tx)}
-.dym:empty{display:none}.dym span{border-color:var(--a)!important;color:var(--a)!important}.chips button{cursor:pointer;color:var(--tx);border-color:var(--a);min-height:32px}
+.dym:empty{display:none}.subs{background:rgba(56,189,248,.12);border:1px solid var(--b);border-radius:12px;padding:10px 14px;margin:8px 0}.subs ul{margin:4px 0;padding-inline-start:20px}.subs small{color:var(--mu)}.dym span{border-color:var(--a)!important;color:var(--a)!important}.chips button{cursor:pointer;color:var(--tx);border-color:var(--a);min-height:32px}
 #zoom{position:fixed;inset:0;background:var(--bg);z-index:20;padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(12px + env(safe-area-inset-bottom,0px));overflow:auto;transform:scale(.88);opacity:0;pointer-events:none;transition:transform .35s ease,opacity .35s ease}
 #zoom.open{transform:scale(1);opacity:1;pointer-events:auto}
 #zt{font-size:1.45rem;margin:10px 0 4px;line-height:1.2}
@@ -87,7 +87,7 @@ th.hl,td.hl{background:rgba(245,184,61,.14)}
 </div></main>
 <section id="zoom"><div class="bar"><button class="btn g" id="out" data-i="zoomout">← Zoom out</button><button class="btn g mic" id="mic2" aria-label="Speak">🎤</button><select id="lsel2" class="btn g" aria-label="Language"><option value="0">English</option><option value="1">العربية</option></select><input id="cmd2" dir="auto" placeholder="Follow-up: now only Dubai / as pie chart"><button class="btn" id="go2" data-i="run">Run</button><span class="hint" id="live" style="align-self:center"></span></div>
  <div class="hint" id="hint2"></div><div class="chips dym" id="dym2"></div><details class="log"><summary id="ls2">Command log</summary><ol id="log2"></ol></details>
- <h2 id="zt"></h2><div id="why" class="why"></div>
+ <h2 id="zt"></h2><div id="subs"></div><div id="why" class="why"></div>
  <div class="ex"><button class="btn g sm" id="xl">⬇ Excel</button><button class="btn g sm" id="cp" data-i="copy">Copy table</button><button class="btn g sm" id="pdf">🖨 PDF</button><button class="btn g sm" id="fav" data-i="savefav">☆ Save to favourites</button><button class="btn g sm" id="say" data-i="readout">🔊 Read out</button></div>
  <div class="card" id="zc" hidden><canvas id="zch"></canvas></div><div id="rep" class="rep" hidden></div><div class="tw" id="twrap"><table id="tb"></table></div></section>
 <div class="modal" id="setm" hidden><div class="box" role="dialog" aria-labelledby="sth">
@@ -149,7 +149,7 @@ function useTable(i){CUR=i;$('ds').value=i;R=TABLES[i].rows;H=TABLES[i].cols;LK=
 /* ---------- misheard names: sound-alike matching (vd-match.js) ---------- */
 let IDX=null;
 const SKIPW=()=>new Set([...GSTOP,...STOP,...H.map(h=>h.toLowerCase()),...[].concat(...H.map(h=>wds(h.toLowerCase()))),'show','give','details','detail','list','data','what','is','are','how','many','much','who','whose','which','compare','trend','in','on','at','to','from','all','each','every','please','tell','find','search','get','bottom','lowest','highest','first','last','this','that','these','those','week','day','days','today','yesterday','sale','sales','profit','revenue','amount','number','sabse','jyada','zyada','kam','kiski','kiska','kaun','batao','dikhao','hai','ka','ki','ke','mein','aur','wala','wali','report','summary','overview','ascending','descending','sort','sorted','percent','percentage','share','group','groups','chart','graph','table','value','values']);
-function dym(txt,amb){const q=L('Which one did you mean?','أيّها تقصد؟','आपका मतलब कौन सा था?');
+function dym(txt,amb,loose){const q=loose?L('I could not find that exactly. Did you mean:','لم أجده تماماً. هل تقصد:','ठीक यही नहीं मिला। क्या आपका मतलब था:'):L('Which one did you mean?','أيّها تقصد؟','आपका मतलब कौन सा था?');
  const h='<span>'+esc(q)+'</span>'+amb.map((a,i)=>'<button type="button" data-d="'+i+'" dir="auto">'+esc(a.val)+' <small>('+esc(a.col)+')</small></button>').join('');
  ['dym','dym2'].forEach(id=>{const el=$(id);if(!el)return;el.innerHTML=h;el.onclick=ev=>{const b=ev.target.closest('[data-d]');if(!b)return;const a=amb[+b.dataset.d];VDM.remember(a.heardRaw,a.col,a.val);clearDym();exec(txt,'typed')}});
  SPOKEN=q+' '+amb.slice(0,3).map(a=>a.val).join(L(' or ',' أو ',' या '));DID=L('Asked which one: ','سألت أيّها: ','पूछा कौन सा: ')+amb.map(a=>a.val).join(' / ')}
@@ -293,7 +293,7 @@ function whyChips(){return'<small>'+L('You said:','قلت:','आपने कह
 function chartCfg(c){const pie=c.type==='pie'||c.type==='doughnut';return{type:c.type||'bar',data:{labels:c.labels,datasets:c.sets.map(s=>c.type==='line'?{...s,backgroundColor:'rgba(245,184,61,.2)',borderColor:'#f5b83d',fill:true,tension:.35}:s)},options:{responsive:true,layout:{padding:{top:pie?0:18}},plugins:{legend:{display:pie||c.sets.length>1,position:pie?'bottom':'top',labels:pie?{color:'#93a0c4',generateLabels:vdLegend}:{color:'#93a0c4'}},tooltip:{callbacks:{label:vdTip}}},scales:pie?{}:{x:{ticks:{color:'#93a0c4'},grid:{display:false}},y:{ticks:{color:'#93a0c4'},grid:{color:'#26314f55'}}}}}}
 function showZ(t,sub,chart,head,body,hl,numFmt,heat){
  $('zt').textContent=t+' — '+sub;DID=t+' — '+sub+(INFO.length?' · '+INFO.map(i=>i.h).join(' · '):'');if(!SPOKEN)SPOKEN=t;
- $('why').innerHTML=whyChips();$('rep').hidden=true;$('rep').innerHTML='';$('twrap').hidden=false;
+ $('why').innerHTML=whyChips();$('subs').innerHTML=subsHTML();$('rep').hidden=true;$('rep').innerHTML='';$('twrap').hidden=false;
  if(ZCH){ZCH.destroy();ZCH=null}$('zc').hidden=!chart;if(chart)ZCH=new Chart($('zch'),chartCfg(chart));
  let mx=0;if(heat)body.slice(0,-1).forEach(r=>r.slice(1,-1).forEach(v=>{if(typeof v==='number'&&Math.abs(v)>mx)mx=Math.abs(v)}));
  $('tb').innerHTML=tableHTML(head,body.slice(0,500),hl,numFmt,heat,mx);EXP=[{name:t,head,body}];
@@ -337,7 +337,7 @@ function reportView(rows,tg){const n0=mainNum(),gc=goodCats(),DC=cols('date')[0]
  if(DC){const g=group(rows,DC,n0,null,'month').filter(x=>x[0]!=='(blank)').sort((a,b)=>a[0]<b[0]?-1:1);secs.push({name:'By month',head:['Month',n0?lab('sum',n0):'Count'],body:g})}
  if(nm&&n0){const g=group(rows,nm,n0).slice(0,5);secs.push({name:'Top people',head:[nm,lab('sum',n0)],body:g})}
  const t=L('Full report','تقرير كامل','पूरी रिपोर्ट')+(tg||'');$('zt').textContent=t+' — '+rows.length+L(' records',' سجل',' रिकॉर्ड');INFO.push({c:'',h:secs.length+' sections'});DID=t+' — '+secs.length+' sections';
- SPOKEN=t+'. '+ins.slice(0,3).join(' ');$('why').innerHTML=whyChips();
+ SPOKEN=t+'. '+ins.slice(0,3).join(' ');$('why').innerHTML=whyChips();$('subs').innerHTML=subsHTML();
  if(ZCH){ZCH.destroy();ZCH=null}$('zc').hidden=true;$('twrap').hidden=true;$('rep').hidden=false;
  $('rep').innerHTML=secs.map((s,i)=>'<div class="card"><h3>'+esc(s.name)+'</h3>'+(s.name==='Insights'?'<ul>'+s.body.map(x=>'<li dir="auto">'+esc(x[0])+'</li>').join('')+'</ul>':'<div class="tw"><table>'+tableHTML(s.head,s.body,null,true,false,0)+'</table></div>')+'</div>').join('');
  EXP=secs;$('zoom').classList.add('open')}
@@ -352,14 +352,14 @@ const DV_C={'क':'k','ख':'kh','ग':'g','घ':'gh','च':'ch','छ':'chh','�
 function translit(q){return q.split(/\s+/).map(w=>{let o='';const a=[...w.normalize('NFC')];for(let i=0;i<a.length;i++){const c=a[i],n=a[i+1];
  if(DV_C[c]){o+=DV_C[c];if(n==='्'){i++}else if(DV_M[n]){o+=DV_M[n];i++}else if(n&&(DV_C[n]||DV_V[n]))o+='a'}else if(DV_V[c])o+=DV_V[c];else if(c==='ं'||c==='ँ')o+='n';else if(!/[\u0900-\u097f]/.test(c))o+=c}return o}).join(' ')}
 const wds=q=>q.split(/[^a-z0-9؀-ۿऀ-ॿ]+/).filter(Boolean);
-function fzi(q,cands){const w=wds(q),wins=[];for(let i=0;i<w.length;i++)for(let l=1;l<=4&&i+l<=w.length;l++)wins.push([nk(w.slice(i,i+l).join('')),i]);
- let best=null,bd=9,bl=0,bi=-1;
+function fzi(q,cands){const w=wds(q),wins=[];for(let i=0;i<w.length;i++)for(let l=1;l<=4&&i+l<=w.length;l++)wins.push([nk(w.slice(i,i+l).join('')),i,l]);
+ let best=null,bd=9,bl=0,bi=-1,bw=1;
  for(const c of cands){const k=nk(c);if(!k)continue;const dg=k.replace(/[^0-9]/g,''),t=k.length<4?0:k.length<7?1:2;
-  for(const [x,i] of wins){if(x.replace(/[^0-9]/g,'')!==dg)continue;let d=lev(k,x);if(d>t&&sk(k)===sk(x)&&sk(k).length>=3)d=t;
-   if(d<=t&&(d<bd||(d===bd&&k.length>bl))){bd=d;bl=k.length;best=c;bi=i}}}
- return[best,bi]}
+  for(const [x,i,wl] of wins){if(x.replace(/[^0-9]/g,'')!==dg)continue;let d=lev(k,x);if(d>t&&sk(k)===sk(x)&&sk(k).length>=3)d=t;
+   if(d<=t&&(d<bd||(d===bd&&k.length>bl))){bd=d;bl=k.length;best=c;bi=i;bw=wl}}}
+ return[best,bi,bw]}
 const fz=(q,c)=>fzi(q,c)[0];
-function colHits(q){const out=[];H.forEach(h=>{const hl=h.toLowerCase();let i=-1;const p=hl?q.indexOf(hl):-1;if(p>=0)i=wds(q.slice(0,p)).length;else{const r=fzi(q,[h]);if(r[0]!==null)i=r[1]}if(i>=0)out.push({h,i})});
+function colHits(q){const out=[];H.forEach(h=>{const hl=h.toLowerCase();let i=-1;const p=hl?q.indexOf(hl):-1;if(p>=0)i=wds(q.slice(0,p)).length;else{const r=fzi(q,[h]);if(r[0]!==null){i=r[1];sub(wds(q).slice(r[1],r[1]+r[2]).join(' '),h,'column')}}if(i>=0)out.push({h,i})});
  return out.filter(x=>!out.some(y=>y.h!==x.h&&y.h.toLowerCase().includes(x.h.toLowerCase()))).sort((a,b)=>a.i-b.i)}
 const STOP=new Set(['top','show','find','lowest','highest','average','pivot','month','year','total','count','max','min','sum','sheet','table','data','record','records','value']);
 const GSTOP=new Set([...STOP,'chart','pie','line','bar','graph','show','table','list','only','people','same','distinct','total','average','lowest','highest','by','and','of','the','for','wise','per','me','pivot','monthly','yearly','average','with','from','show']);
@@ -367,7 +367,17 @@ const GSTOP=new Set([...STOP,'chart','pie','line','bar','graph','show','table','
 function guess(qt,taken,skip){const w=wds(qt);let best=null;w.forEach((x,i)=>{const k=nk(x);if(k.length<4||GSTOP.has(x)||skip.has(i))return;
  H.forEach(h=>{if(taken.has(h)||!(T[h]==='cat'||T[h]==='date'))return;const hk=nk(h),sk2=x=>x.replace(/[aeiouy]/g,'').replace(/j/g,'g'),ka=sk2(k),ha=sk2(hk),r=Math.min(lev(k,hk)/Math.max(k.length,hk.length),ka.length>=3&&ha.length>=3&&ka===ha?.3:1);if(r<=.5&&(!best||r<best.r))best={h,i,r,w:x}})});return best}
 
-function runRules(txt){RES=true;INFO=[];HEARD=txt;BRAIN_USED='rules';let q=txt.toLowerCase().trim().replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[०-९]/g,d=>d.charCodeAt(0)-2406).replace(/\u093c/g,'');if(!q)return;
+/* ---------- "you said X, I used Y": every time a similar word from the file is used, say so ---------- */
+let SUBS=[];
+function sub(heard,used,kind,col){heard=String(heard||'').trim();used=String(used);if(!heard||nk(heard)===nk(used)||SUBS.some(x=>x.used===used))return;SUBS.push({heard,used,kind,col})}
+function subsTxt(){return SUBS.map(x=>L('You said "','قلت "','आपने कहा "')+x.heard+L('", I used "','"، استخدمت "','", मैंने लिया "')+x.used+'".').join(' ')}
+function subsHTML(){if(!SUBS.length)return'';
+ return'<div class="subs" dir="auto"><b>🔎 '+L('Closest match from your file','أقرب تطابق من ملفك','आपकी file से सबसे मिलता-जुलता')+'</b><ul>'+SUBS.map(x=>'<li>'+L('You said','قلت','आपने कहा')+' "<b>'+esc(x.heard)+'</b>" → '+L('I used','استخدمت','मैंने लिया')+' "<b>'+esc(x.used)+'</b>"'+(x.kind==='column'?' <small>('+L('column','عمود','column')+')</small>':x.col?' <small>('+esc(x.col)+')</small>':'')+(x.kind==='learned'?' <small>— '+L('your earlier choice','اختيارك السابق','आपकी पिछली पसंद')+'</small>':'')+'</li>').join('')+'</ul><small>'+L('Not the one you meant? Say or type the exact name and run again.','ليس ما تقصده؟ قل الاسم الصحيح أو اكتبه وأعد التشغيل.','ये नहीं चाहिए था? सही नाम बोलिए या लिखिए और फिर से चलाइए।')+'</small></div>'}
+/* nothing matched well: offer the closest names in the file instead of "not understood" */
+function looseAsk(txt,q){if(!window.VDM||!IDX)return false;const lm=VDM.find(q||txt.toLowerCase(),IDX,{skip:SKIPW(),min:.62});
+ const c=[].concat(lm.amb||[],lm.best?[lm.best]:[],lm.list.filter(x=>x.score>=.62)).filter((x,i,a)=>a.findIndex(y=>y.val===x.val&&y.col===x.col)===i).slice(0,4);
+ if(!c.length)return false;dym(txt,c,true);return true}
+function runRules(txt){RES=true;INFO=[];SUBS=[];HEARD=txt;BRAIN_USED='rules';let q=txt.toLowerCase().trim().replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[०-९]/g,d=>d.charCodeAt(0)-2406).replace(/\u093c/g,'');if(!q)return;
  [[/\bsab(?:se|sey|si)\s+(?:jyada|zyada|jada|jyaada|zyaada|ziada|adhik|bada|badi|bade|achha|acha|achchha|upar)\b/g,' max '],[/\bsab(?:se|sey|si)\s+(?:kam|kum|chhota|chhoti|chota|choti|neeche)\b/g,' min '],
   [/\b(?:pichhle|pichle|last)\s+mahine\b/g,' last month '],[/\bis\s+mahine\b/g,' this month '],[/\bke\s+(?:hisab|hisaab|anusar|mutabik)\s+se\b/g,' by '],
   [/\b(?:kitna|kitni)\b/g,' how much '],[/\b(?:kitne|ginti)\b/g,' how many '],[/\b(?:kul|jod)\b/g,' total '],[/\b(?:ausat|aust|average)\b/g,' average '],[/\b(?:mahina|mahine|mahinewar|maheene|mahinawar)\b/g,' month '],[/\b(?:saal|varsh|salana)\b/g,' year '],
@@ -383,8 +393,8 @@ function runRules(txt){RES=true;INFO=[];HEARD=txt;BRAIN_USED='rules';let q=txt.t
   /* names the speech engine misheard ("jubai" for "Zubair"): match by sound against every value; ask when two fit */
  if(window.VDM&&IDX){const fm=VDM.find(qn,IDX,{skip:SKIPW(),exclude:used});
   if(fm.amb){dym(txt,fm.amb);return}
-  if(fm.best){const b=fm.best,bv=String(b.val);rows=rows.filter(r=>String(r[b.col])===bv);tags.push(b.col+' = '+bv);INFO.push({c:b.col,h:(b.learned?L('Remembered ','تذكرت ','याद से '):L('Heard ','سمعت ','सुना '))+'"'+b.heardRaw+'" → '+bv});used.add(b.col);LKP=bv;qn=qn.replace(b.heardRaw,' ')}}
- C.forEach(c=>{const vals=[...new Set(R.map(r=>String(r[c])))].filter(x=>!N.some(h=>nk(h)===nk(x)));const v=fz(qn,vals);if(v!==null){rows=rows.filter(r=>String(r[c])===v);tags.push(c+' = '+v);INFO.push({c,h:'Filter: '+c+' = '+v});used.add(c);qn=qn.split(v.toLowerCase()).join(' ')}});
+  if(fm.best){const b=fm.best,bv=String(b.val);rows=rows.filter(r=>String(r[b.col])===bv);tags.push(b.col+' = '+bv);INFO.push({c:b.col,h:(b.learned?L('Remembered ','تذكرت ','याद से '):L('Heard ','سمعت ','सुना '))+'"'+b.heardRaw+'" → '+bv});used.add(b.col);LKP=bv;sub(b.heardRaw,bv,b.learned?'learned':'value',b.col);qn=qn.replace(b.heardRaw,' ')}}
+ C.forEach(c=>{const vals=[...new Set(R.map(r=>String(r[c])))].filter(x=>!N.some(h=>nk(h)===nk(x)));const fr=fzi(qn,vals),v=fr[0];if(v!==null){sub(wds(qn).slice(fr[1],fr[1]+fr[2]).join(' '),v,'value',c);rows=rows.filter(r=>String(r[c])===v);tags.push(c+' = '+v);INFO.push({c,h:'Filter: '+c+' = '+v});used.add(c);qn=qn.split(v.toLowerCase()).join(' ')}});
  cols('text').concat(cols('id')).forEach(c=>{if(!LK[c]){LK[c]=new Map();R.forEach(r=>{const k=nk(r[c]);if(k.length>=2&&!LK[c].has(k))LK[c].set(k,String(r[c]))})}
   const w=wds(qn);let hit=null;
   outer:for(let l=Math.min(4,w.length);l>=1;l--)for(let i=0;i+l<=w.length;i++){const k=nk(w.slice(i,i+l).join(''));if((k.length>=3||/\d/.test(k))&&LK[c].has(k)&&!HK.has(k)&&!STOP.has(k)){hit=[LK[c].get(k),w.slice(i,i+l)];break outer}}
@@ -403,7 +413,7 @@ function runRules(txt){RES=true;INFO=[];HEARD=txt;BRAIN_USED='rules';let q=txt.t
  const tw=wds(qt),ti=tw.findIndex(w=>/^(month|months|monthly|شهر|الشهر|شهري|اشهر|أشهر|الأشهر|महीना|महीने|महीनेवार|मासिक)$/.test(w)),yi=tw.findIndex(w=>/^(year|years|yearly|annual|سنة|السنة|سنوي|عام|العام|سنوات|साल|वर्ष|सालाना)$/.test(w));
  if(DC){const dd=dims.find(d=>d.h===DC);if(yi>=0){if(dd)dd.m='year';else dims.push({h:DC,i:yi,m:'year'})}else if(ti>=0&&!dd)dims.push({h:DC,i:ti,m:'month'})}
  if(/pivot|محوري|بيفوت|matrix|\bby\b|wise|\bper\b|حسب|بحسب|لكل|हिसाब|अनुसार|वाइज|प्रति|पिवट/.test(q)){const skip=new Set(hits.map(x=>x.i));let g;
-  while(dims.length<2&&(g=guess(qt,new Set([...used,...dims.map(d=>d.h)]),skip))){dims.push({h:g.h,i:g.i,m:'month'});skip.add(g.i);INFO.push({c:'',h:'Heard "'+g.w+'" → '+g.h})}}
+  while(dims.length<2&&(g=guess(qt,new Set([...used,...dims.map(d=>d.h)]),skip))){dims.push({h:g.h,i:g.i,m:'month'});skip.add(g.i);INFO.push({c:'',h:'Heard "'+g.w+'" → '+g.h});sub(g.w,g.h,'column')}}
  dims.sort((a,b)=>a.i-b.i);
  let AG=/average|\bavg\b|\bmean\b|متوسط|معدل|औसत|एवरेज/.test(q)?'avg':/\btotal\b|\bsum\b|how much|مجموع|إجمالي|اجمالي|कुल|टोटल|जोड़/.test(q)&&cols('num').some(h=>colHits(q).some(x=>x.h===h))?'sum':/\bcount\b|how many|number of|عدد|\bكم\b|कितने|कितनी|कितना|गिनती|संख्या/.test(q)?'count':/\bmax(imum)?\b|أقصى|اقصى|अधिकतम/.test(q)?'max':/\bmin(imum)?\b|أدنى|ادنى|न्यूनतम/.test(q)?'min':/\btotal\b|\bsum\b|مجموع|إجمالي|اجمالي|कुल|टोटल|जोड़/.test(q)?'sum':null;if(!AG&&!dims.length&&/\b(highest|biggest|largest|maximum)\b/.test(q))AG='max';if(!AG&&!dims.length&&/\b(lowest|smallest|minimum)\b/.test(q))AG='min';
  let vk=AG||(nc&&T[nc]==='num'?'sum':'count');const vn=vk!=='count'&&nc?nc:null;if(!vn)vk='count';
@@ -439,7 +449,7 @@ function runRules(txt){RES=true;INFO=[];HEARD=txt;BRAIN_USED='rules';let q=txt.t
  else if(tags.length&&mc.some(h=>!used.has(h))){const sc=mc.filter(h=>!used.has(h)),fv=v=>v instanceof Date?v.toLocaleDateString():v;sc.forEach(h=>INFO.push({c:h,h:'Showing '+h}));
   const one=sc.filter(h=>new Set(rows.map(r=>keyv(r[h]))).size===1);if(rows.length&&one.length)title=(LKP||tags.map(t=>t.split(' = ').pop()).join(', '))+' → '+one.map(h=>h+': '+fv(rows[0][h])).join(', ')}
  else if(!tags.length&&mc.length){mc.forEach(h=>INFO.push({c:h,h:'Showing '+h}));INFO.push({c:'',h:L('Only understood the column — try: top 10 ','فهمت العمود فقط — جرّب: أعلى 10 ','सिर्फ़ column समझ आया — आज़माएँ: top 10 ')+mc[0]});title=L('Showing ','عرض ','दिखा रहे हैं: ')+mc.join(', ');rows=[...rows]}
- else if(!tags.length&&!mc.length){const kw=q.split(/\s+/).filter(w=>w.length>1);const hit=R.filter(r=>kw.some(w=>H.some(h=>String(r[h]).toLowerCase().includes(w))));if(hit.length&&hit.length<R.length){rows=hit;title='Search: '+txt;INFO.push({c:'(all columns)',h:'Text search in all columns: '+kw.join(' ')})}else{RES=false;say(L('Command not understood. Try: top 10 …','لم أفهم الأمر. جرّب: أعلى 10 …','Command समझ नहीं आई। आज़माएँ: top 10 …'));return}}
+ else if(!tags.length&&!mc.length){const kw=q.split(/\s+/).filter(w=>w.length>1);const hit=R.filter(r=>kw.some(w=>H.some(h=>String(r[h]).toLowerCase().includes(w))));if(hit.length&&hit.length<R.length){rows=hit;title='Search: '+txt;INFO.push({c:'(all columns)',h:'Text search in all columns: '+kw.join(' ')})}else{if(looseAsk(txt,qn))return;RES=false;say(L('Command not understood. Try: top 10 …','لم أفهم الأمر. جرّب: أعلى 10 …','Command समझ नहीं आई। आज़माएँ: top 10 …'));return}}
  openZ(title+tg,rows,mc)}
 
 
@@ -480,7 +490,7 @@ const col=c=>{if(!c)return null;if(H.includes(c))return c;const f=H.find(h=>nk(h
 const toD=v=>{if(v instanceof Date)return v;const m=String(v).match(/(\d{4})-(\d{1,2})-(\d{1,2})/);return m?new Date(+m[1],m[2]-1,+m[3]):new Date(v)};
 function applyF(rows,fs,tags){const now=new Date();(fs||[]).forEach(f=>{const c=col(f.col);if(!c)return;let v=f.value;const op=f.op||'eq',isD=T[c]==='date';let fn,lb;
  /* the AI may pass on a misheard name: snap it to the closest-sounding value of that column */
- if((op==='eq'||op==='in')&&window.VDM&&IDX&&T[c]!=='num'&&!isD){const fix=x=>{if(x==null||x===''||R.some(r=>nk(r[c])===nk(x)))return x;const s=VDM.snap(String(x),c,IDX);if(s){INFO.push({c,h:L('Heard ','سمعت ','सुना ')+'"'+x+'" → '+s.val});return s.val}return x};v=op==='in'?[].concat(v).map(fix):fix(v)}
+ if((op==='eq'||op==='in')&&window.VDM&&IDX&&T[c]!=='num'&&!isD){const fix=x=>{if(x==null||x===''||R.some(r=>nk(r[c])===nk(x)))return x;const s=VDM.snap(String(x),c,IDX);if(s){INFO.push({c,h:L('Heard ','سمعت ','सुना ')+'"'+x+'" → '+s.val});sub(x,s.val,'value',c);return s.val}return x};v=op==='in'?[].concat(v).map(fix):fix(v)}
  const eq=(x,y)=>nk(x)===nk(y)||(y!==''&&y!=null&&!isNaN(+y)&&+x===+y);
  if(op==='eq'){fn=r=>eq(r[c],v);lb='= '+v}else if(op==='neq'){fn=r=>!eq(r[c],v);lb='≠ '+v}
  else if(op==='in'){const a=[].concat(v);fn=r=>a.some(y=>eq(r[c],y));lb='in '+a.join(', ')}
@@ -491,8 +501,8 @@ function applyF(rows,fs,tags){const now=new Date();(fs||[]).forEach(f=>{const c=
  else if(op==='last_days'){const from=now-v*864e5;fn=r=>r[c] instanceof Date&&+r[c]>=from&&+r[c]<=+now;lb='last '+v+' days'}
  else if(op==='between'){const a=[].concat(v),lo=isD?+toD(a[0]):+a[0],hi=isD?+toD(a[1])+864e5-1:+a[1];fn=r=>{const x=isD?+r[c]:+r[c];return x>=lo&&x<=hi};lb=a[0]+' → '+a[1]}
  if(!fn)return;rows=rows.filter(fn);tags.push(c+' '+lb);INFO.push({c,h:'Filter: '+c+' '+lb})});return rows}
-function execPlan(p){const A=p.action||'unknown';if(p.explain)INFO.push({c:'',h:'AI: '+p.explain,ai:1});
- if(A==='unknown'){RES=false;say(p.explain||L('Not understood','لم أفهم','समझ नहीं आया'));return}
+function execPlan(p){SUBS=[];const A=p.action||'unknown';if(p.explain)INFO.push({c:'',h:'AI: '+p.explain,ai:1});
+ if(A==='unknown'){if(looseAsk(HEARD))return;RES=false;say(p.explain||L('Not understood','لم أفهم','समझ नहीं आया'));return}
  if(A==='zoom_out'){closeZ();DID='Zoom out to dashboard';return}
  if(A==='open_sheet'){const t=TABLES.findIndex(x=>nk(x.name)===nk(p.sheet||''))>=0?TABLES.findIndex(x=>nk(x.name)===nk(p.sheet)):TABLES.findIndex(x=>x.name===fz(String(p.sheet||'').toLowerCase(),TABLES.map(y=>y.name)));if(t<0){RES=false;return}closeZ();useTable(t);DID='Opened data: '+TABLES[t].name;SPOKEN=DID;LASTP=null;return}
  if(A==='add_column')return addColumn(p.new_column||{});
@@ -530,6 +540,7 @@ async function exec(txt,src){txt=String(txt||'').trim();if(!txt||BUSY)return;cle
  try{if(b!=='rules'){try{const p=await askAI(txt);via='ai';HEARD=txt;execPlan(p);if(RES&&p.action!=='zoom_out'&&p.action!=='open_sheet'&&p.action!=='add_column')LASTP=p}
    catch(e){note=L('AI unavailable (','الذكاء الاصطناعي غير متاح (','AI उपलब्ध नहीं (')+(e.code||e.message||e)+L(') — used offline rules',') — تم استخدام القواعد',') — offline नियम इस्तेमाल हुए');INFO=[];RES=true;DID='';SPOKEN='';runRules(txt)}}
   else runRules(txt)}catch(e){RES=false;note=String(e.message||e)}
+ if(RES&&SUBS.length){const st=subsTxt();SPOKEN=st+' '+(SPOKEN||'');DID=st+' '+(DID||'')}
  BUSY=false;drawBrain();
  LOG.unshift({t:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}),src,txt,ok:RES,via,did:RES?(DID||'Done')+(note?' · '+note:''):(note||L('Not understood — nothing executed','لم أفهم — لم يُنفَّذ شيء','समझ नहीं आया — कुछ नहीं चला'))});LOG.length=Math.min(LOG.length,50);drawLog();
  if(RES){say(SPOKEN||DID);speakOut(SPOKEN||DID)}else if(note)say(note)}
