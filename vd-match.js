@@ -131,6 +131,10 @@
         }
       }
     }
+    /* a word that fits many different values ("rental", "expenses", "tower") is a common word, not a name: ignore it */
+    { const per = new Map(); for (const f of found) { if (f.score < min || f.learned) continue; const k = f.i + ':' + f.l; if (!per.has(k)) per.set(k, new Set()); per.get(k).add(f.col + '\u0001' + f.val) }
+      const gen = new Set([...per].filter(([k, v]) => v.size > (+k.split(':')[1] === 1 ? 3 : 4)).map(([k]) => k));
+      if (gen.size) for (let n = found.length - 1; n >= 0; n--) { const f = found[n]; if (!f.learned && gen.has(f.i + ':' + f.l) && f.score < 1) found.splice(n, 1) } }
     const dedupe = arr => { const out = [], ids = new Set(); for (const f of arr) { const id = f.col + '\u0001' + f.val; if (!ids.has(id)) { ids.add(id); out.push(f) } } return out };
     found.sort((a, b) => b.score - a.score || b.l - a.l || a.val.length - b.val.length);
     const list = dedupe(found);
