@@ -227,7 +227,7 @@ function build(){CH.forEach(c=>c.destroy());CH=[];const N=cols('num'),C=goodCats
  if(D[0])cards.push(['b2',(n0||'Count')+' — '+L('by month','حسب الشهر','महीने के हिसाब से')]);
  if(C[1]||C[0])cards.push(['b3',(C[1]||C[0])+L(' share',' — الحصة',' — हिस्सा')]);
  $('cards').innerHTML=cards.map(c=>'<div class="card"><h3>'+esc(c[1])+'</h3><canvas id="'+c[0]+'"></canvas></div>').join('');
- if(C[0]){const g=group(R,C[0],n0).slice(0,8);CH.push(mk('b1','bar',g.map(x=>x[0]),g.map(x=>x[1])))}
+ if(C[0]){const g=group(R,C[0],n0).filter(x=>x[1]).slice(0,8);CH.push(mk('b1','bar',g.map(x=>x[0]),g.map(x=>x[1])))}
  if(D[0]){const g=group(R,D[0],n0,null,'month').filter(x=>x[0]!=='(blank)').sort((a,b)=>a[0]<b[0]?-1:1);CH.push(mk('b2','line',g.map(x=>x[0]),g.map(x=>x[1])))}
  const c2=C[1]||C[0];if(c2){const g=group(R,c2,null).slice(0,6);CH.push(mk('b3','doughnut',g.map(x=>x[0]),g.map(x=>x[1])))}
  quality();insights()}
@@ -324,7 +324,7 @@ function runRules(txt){RES=true;INFO=[];HEARD=txt;BRAIN_USED='rules';let q=txt.t
  const sw=q.match(/^(?:open |show |go to )?(?:sheet|ورقة|الورقة|شيت|शीट)\s+(.+?)(?:\s+(?:खोलो|दिखाओ))?$/);
  if(sw&&TABLES.length>1){const t=/^(all|combined|linked|كل|الكل|جميع)/.test(sw[1])?0:TABLES.findIndex(x=>x.name===fz(sw[1],TABLES.map(y=>y.name)));if(t>=0){closeZ();useTable(t);say('Data: '+TABLES[t].name);DID='Opened data: '+TABLES[t].name;return}}
  const N=cols('num'),C=cols('cat'),used=new Set();let rows=R,tags=[],qn=q,LKP='';
- C.forEach(c=>{const vals=[...new Set(R.map(r=>String(r[c])))];const v=fz(q,vals);if(v!==null){rows=rows.filter(r=>String(r[c])===v);tags.push(c+' = '+v);INFO.push({c,h:'Filter: '+c+' = '+v});used.add(c);qn=qn.split(v.toLowerCase()).join(' ')}});
+ C.forEach(c=>{const vals=[...new Set(R.map(r=>String(r[c])))].filter(x=>!N.some(h=>nk(h)===nk(x)));const v=fz(q,vals);if(v!==null){rows=rows.filter(r=>String(r[c])===v);tags.push(c+' = '+v);INFO.push({c,h:'Filter: '+c+' = '+v});used.add(c);qn=qn.split(v.toLowerCase()).join(' ')}});
  cols('text').concat(cols('id')).forEach(c=>{if(!LK[c]){LK[c]=new Map();R.forEach(r=>{const k=nk(r[c]);if(k.length>=2&&!LK[c].has(k))LK[c].set(k,String(r[c]))})}
   const w=wds(qn);let hit=null;
   outer:for(let l=Math.min(4,w.length);l>=1;l--)for(let i=0;i+l<=w.length;i++){const k=nk(w.slice(i,i+l).join(''));if((k.length>=3||/\d/.test(k))&&LK[c].has(k)&&!HK.has(k)&&!STOP.has(k)){hit=[LK[c].get(k),w.slice(i,i+l)];break outer}}

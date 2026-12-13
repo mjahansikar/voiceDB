@@ -4,7 +4,8 @@ const CL_ERR=/^#(N\/A|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|NULL!|SPILL!|CALC!|GETTING
 const CL_TOT=/^(grand\s*)?(sub\s*-?\s*)?totals?\b|\btotals?\s*:?$|report\s*total|net\s*(profit|loss|income)\s*(for|$)|carried\s*forward|brought\s*forward|balance\s*c\/?f|^c\/f$|^b\/f$|^المجموع|^الإجمالي|^اجمالي|^المجموع الكلي|^कुल\b|^योग\b|^टोटल/i;
 const CL_MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const CL_MONAR=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
-function clNum(v){if(typeof v==='number')return isFinite(v)?v:null;if(typeof v!=='string'||!v)return null;
+const CL_DASH=/^[-\u2013\u2014]$|^nil$/i;
+function clNum(v){if(typeof v==='number')return isFinite(v)?v:null;if(typeof v!=='string'||!v)return null;if(CL_DASH.test(v.trim()))return 0;
  let s=v.replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[०-९]/g,d=>d.charCodeAt(0)-2406).replace(/٫/g,'.').replace(/٬/g,',').trim(),neg=false,pct=false;
  if(/^\(.*\)$/.test(s)){neg=true;s=s.slice(1,-1).trim()}
  s=s.replace(/\b(AED|SAR|USD|INR|EUR|GBP|QAR|OMR|KWD|BHD|PKR|Rs\.?|Dhs?\.?)(?=\s|\d|$)/gi,'').replace(/[$€£₹]|د\.إ|ر\.س/g,'').trim();
@@ -26,14 +27,15 @@ function clDateParser(vals){let dm=0,md=0;vals.forEach(s=>{const m=s.match(/^(\d
   if(m=s.match(/^([^\s\-\/\d,]+)[\s\-\/]+(\d{1,2})(?:st|nd|rd|th)?,?[\s\-\/]+(\d{4})$/)){const i=clMonIdx(m[1]);return i<0?null:clOK(+m[3],i,+m[2])}
   return null}}
 /* header text that names a period: month, month-year, year, quarter, or a real date */
-function clPeriod(h){if(h instanceof Date)return{d:new Date(h.getFullYear(),h.getMonth(),1),k:'date'};const s=String(h).trim();let m;
+const clMid=d=>new Date(+d+432e5);/* header dates can arrive a few ms/hours early: round to the nearest day */
+function clPeriod(h){if(h instanceof Date){h=clMid(h);return{d:new Date(h.getFullYear(),h.getMonth(),1),k:'date'}}const s=String(h).trim();let m;
  if(m=s.match(/^([^\s\-\/\d']+)[\s\-\/']*(\d{2}|\d{4})?$/)){const i=clMonIdx(m[1]);if(i>=0)return m[2]?{d:new Date(clY(m[2]),i,1),k:'date'}:{t:String(i+1).padStart(2,'0')+' '+s.slice(0,3),k:'month'}}
  if(m=s.match(/^(?:fy\s*)?(19|20)(\d{2})$/i))return{t:m[1]+m[2],k:'year'};
  if(m=s.match(/^(q[1-4])[\s\-\/]*((?:19|20)?\d{2})?$/i))return{t:(m[2]?clY(m[2])+'-':'')+m[1].toUpperCase(),k:'q'};
  if(m=s.match(/^((?:19|20)\d{2})[\s\-\/]*(q[1-4])$/i))return{t:m[1]+'-'+m[2].toUpperCase(),k:'q'};
  return null}
 const clTitle=s=>s.length>3&&s===s.toUpperCase()&&/[A-Z]/.test(s)?s.toLowerCase().replace(/(^|[\s\-(\/&])([a-z])/g,(a,b,c)=>b+c.toUpperCase()):s;
-const clHead=v=>v instanceof Date?CL_MON[v.getMonth()].replace(/^./,c=>c.toUpperCase())+' '+v.getFullYear():String(v).trim();
+const clHead=v=>v instanceof Date?(v=clMid(v),CL_MON[v.getMonth()]).replace(/^./,c=>c.toUpperCase())+' '+v.getFullYear():String(v).trim();
 
 function cleanSheet(ws,name,L){L=L||(e=>e);
  const rep=[],add=(en,ar,hi)=>rep.push(L(en,ar,hi));
@@ -57,7 +59,8 @@ function cleanSheet(ws,name,L){L=L||(e=>e);
  /* 3. find the header row (skips report titles, company name, dates, blank rows above the table) */
  const nb=A.map((r,i)=>i).filter(i=>!blank(A[i]));
  let hi=-1,best=-1;
- nb.slice(0,30).forEach((i,k)=>{const r=A[i],ne=r.filter(v=>v!=='').length,st=r.filter(v=>kind(v)==='s').length;if(ne<2||st/ne<.7)return;
+ const hdrLike=v=>v instanceof Date||(typeof v==='number'&&Number.isInteger(v)&&v>=1900&&v<=2100)||(typeof v==='string'&&/^(19|20)\d{2}$/.test(v.trim()));
+ nb.slice(0,30).forEach((i,k)=>{const r=A[i],ne=r.filter(v=>v!=='').length,s0=r.filter(v=>kind(v)==='s').length,st=s0?s0+r.filter(hdrLike).length:0;if(ne<2||st/ne<.7)return;
   const nx=nb.slice(k+1,k+6).map(j=>A[j]),hasN=nx.some(x=>x.some(v=>kind(v)==='n')),fill=nx.length?nx.reduce((s,x)=>s+x.filter(v=>v!=='').length,0)/nx.length:0;
   const sc=ne+(hasN?3:0)+(fill>=ne*.5?1:0)-k*.05;if(sc>best){best=sc;hi=i}});
  let head;
@@ -86,7 +89,7 @@ function cleanSheet(ws,name,L){L=L||(e=>e);
  /* 6. numbers and dates typed as text */
  let nconv=0,dconv=0;
  head.forEach((h,c)=>{const v=D.map(r=>r[c]).filter(x=>x!=='');if(!v.length)return;const tx=v.filter(x=>typeof x==='string');if(!tx.length)return;
-  const asN=v.filter(x=>clNum(x)!==null).length;if(asN/v.length>=.8&&tx.some(x=>clNum(x)!==null)){D.forEach(r=>{if(typeof r[c]==='string'&&r[c]!==''){const n=clNum(r[c]);if(n!==null){r[c]=n;nconv++}}});return}
+  const asN=v.filter(x=>clNum(x)!==null).length;if(asN/v.length>=.8&&v.some(x=>clNum(x)!==null&&!(typeof x==='string'&&CL_DASH.test(x.trim())))&&tx.some(x=>clNum(x)!==null)){D.forEach(r=>{if(typeof r[c]==='string'&&r[c]!==''){const n=clNum(r[c]);if(n!==null){r[c]=n;nconv++}}});return}
   const dp=clDateParser(tx),asD=v.filter(x=>x instanceof Date||dp(x)).length;if(asD/v.length>=.8){D.forEach(r=>{if(typeof r[c]==='string'){const d=dp(r[c]);if(d){r[c]=d;dconv++}}});return}});
  head.forEach((h,c)=>{if(!/date|تاريخ|दिनांक|तारीख/i.test(h))return;const v=D.map(r=>r[c]).filter(x=>x!=='');if(v.length&&v.every(x=>typeof x==='number'&&x>20000&&x<80000)){D.forEach(r=>{if(typeof r[c]==='number'){r[c]=new Date(Math.round((r[c]-25569)*864e5)+new Date().getTimezoneOffset()*6e4);dconv++}})}});
  if(nconv)add(nconv+' numbers stored as text converted to real numbers (commas, AED/₹, (brackets) handled)','تم تحويل '+nconv+' أرقام مخزنة كنص',nconv+' text वाले numbers असली numbers में बदले (comma, AED/₹, (bracket) समेत)');
@@ -136,7 +139,9 @@ function cleanSheet(ws,name,L){L=L||(e=>e);
  if(amt.length===1){const gcs=H2.filter(h=>h==='Section'||groups.some(g=>g.name===h));
   for(const g of gcs){const t=r=>/income|revenue|sales|إيراد|ايراد|دخل|مبيعات|आय|आमदनी/i.test(r[g])?1:/expense|expenditure|cost|مصروف|مصاريف|تكلف|खर्च|व्यय/i.test(r[g])?-1:0;
    if(rows.length&&rows.every(r=>t(r))&&rows.some(r=>t(r)>0)&&rows.some(r=>t(r)<0)){const a=amt[0];rows.forEach(r=>{const v=+r[a]||0,s=t(r);r['Type']=s>0?'Income':'Expense';r['Income']=s>0?v:0;r['Expense']=s<0?v:0;r['Net']=s*v;delete r[a]});
-    H2=['Type',...H2.filter(h=>h!==a),'Income','Expense','Net'];add('"'+a+'" mixed income and expense — split into Income, Expense and Net columns','تم فصل الدخل والمصروف في أعمدة Income وExpense وNet','"'+a+'" में income और expense मिले हुए थे — Income, Expense और Net columns बनाए');break}}}
+    H2=['Type',...H2.filter(h=>h!==a),'Income','Expense','Net'];
+    /* a group column that only repeats Income/Expense adds nothing next to Type */
+    H2=H2.filter(h=>h==='Type'||!gcs.includes(h)||new Set(rows.map(r=>String(r[h]).toLowerCase())).size>2||!rows.every(r=>String(r[h]).toLowerCase()===r['Type'].toLowerCase()));add('"'+a+'" mixed income and expense — split into Income, Expense and Net columns','تم فصل الدخل والمصروف في أعمدة Income وExpense وNet','"'+a+'" में income और expense मिले हुए थे — Income, Expense और Net columns बनाए');break}}}
  /* 10. wide tables (one column per month / year / quarter) → long: Period + Amount */
  const per=H2.map(h=>({h,p:clPeriod(h)})).filter(x=>x.p&&rows.length&&rows.every(r=>r[x.h]===''||typeof r[x.h]==='number'));
  if(per.length>=3){const ph=new Set(per.map(x=>x.h)),totC=H2.filter(h=>/^(grand\s*)?totals?$|^المجموع|^الإجمالي|^कुल$|^ytd$/i.test(h)),ids=H2.filter(h=>!ph.has(h)&&!totC.includes(h));let vn='Amount';while(ids.includes(vn))vn+=' ';const out=[];

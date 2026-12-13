@@ -34,4 +34,20 @@ const ok = clean('Clean');
 assert.strictEqual(ok.rows.length, 4);
 assert.strictEqual(ok.rep.length, 0);
 
+// Second sample: year and date headers, accounting dashes, currency suffixes
+const wb2 = XLSX.readFile(path.join(__dirname, 'messy-sample-2.xlsx'), { cellDates: true });
+const c2 = name => window.cleanSheet(wb2.Sheets[name], name, en => en);
+const yrs = c2('Years');
+assert.deepStrictEqual(yrs.cols, ['Product', 'Period', 'Amount']);
+assert.strictEqual(sum(yrs.rows, 'Amount'), 540);
+const md = c2('MonthDates');
+assert.deepStrictEqual(md.cols, ['Branch', 'Period', 'Amount']);
+assert.strictEqual(md.rows[0].Period.getMonth(), 0);
+const dash = c2('Dashes');
+assert.strictEqual(sum(dash.rows, 'Debit'), 5350);
+assert.strictEqual(sum(dash.rows, 'Credit'), 12500);
+const mix = c2('Mixed');
+assert.strictEqual(sum(mix.rows, 'Price'), 3149.75);
+assert.strictEqual(mix.rows[0].Disc, 0.1);
+
 console.log('All auto-clean tests passed');
