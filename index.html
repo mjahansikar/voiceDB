@@ -38,7 +38,7 @@ h1{font-size:1.6rem;margin:8px 0 4px}p.s{color:var(--mu);margin:0 0 14px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
 .chips span,.chips button{background:var(--pn);border:1px solid var(--ln);border-radius:20px;padding:3px 10px;font:.85rem inherit;font-family:inherit;color:var(--mu)}
 .chips span.j{border-color:var(--b);color:var(--tx)}.chips span.w{border-color:var(--c);color:var(--tx)}.chips span.okq{border-color:var(--g);color:var(--tx)}
-.chips button{cursor:pointer;color:var(--tx);border-color:var(--a);min-height:32px}
+.dym:empty{display:none}.dym span{border-color:var(--a)!important;color:var(--a)!important}.chips button{cursor:pointer;color:var(--tx);border-color:var(--a);min-height:32px}
 #zoom{position:fixed;inset:0;background:var(--bg);z-index:20;padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(12px + env(safe-area-inset-bottom,0px));overflow:auto;transform:scale(.88);opacity:0;pointer-events:none;transition:transform .35s ease,opacity .35s ease}
 #zoom.open{transform:scale(1);opacity:1;pointer-events:auto}
 #zt{font-size:1.45rem;margin:10px 0 4px;line-height:1.2}
@@ -77,7 +77,7 @@ th.hl,td.hl{background:rgba(245,184,61,.14)}
 <div id="app" hidden>
  <div class="bar"><button class="btn g mic" id="mic" aria-label="Speak">🎤</button><select id="lsel" class="btn g" aria-label="Language"><option value="0">English</option><option value="1">العربية</option></select><select id="ds" class="btn g" aria-label="Data" hidden></select><input id="cmd" dir="auto" placeholder="Ask anything: top 10 … / pivot … / أعلى 10"><button class="btn" id="go" data-i="run">Run</button><button class="btn g spk" id="spk" aria-label="Voice reply" title="Voice reply">🔊</button><button class="btn g" id="set2" aria-label="Settings" title="AI settings">⚙</button><button class="btn g" id="newf" data-i="newfile">New file</button></div>
  <div class="brain"><span class="dot" id="bdot"></span><span id="btxt"></span></div>
- <div class="hint" id="hint"></div>
+ <div class="hint" id="hint"></div><div class="chips dym" id="dym"></div>
  <div class="chips" id="favs"></div>
  <details class="log" open><summary id="ls1">Command log</summary><ol id="log1"></ol></details>
  <details class="cln" id="clean" hidden><summary id="cls"></summary><div id="clbody"></div></details>
@@ -86,7 +86,7 @@ th.hl,td.hl{background:rgba(245,184,61,.14)}
  <h2 class="sth" id="curt" hidden></h2><div class="grid" id="kpis"></div><div class="cards" id="cards"></div><div id="stack"></div>
 </div></main>
 <section id="zoom"><div class="bar"><button class="btn g" id="out" data-i="zoomout">← Zoom out</button><button class="btn g mic" id="mic2" aria-label="Speak">🎤</button><select id="lsel2" class="btn g" aria-label="Language"><option value="0">English</option><option value="1">العربية</option></select><input id="cmd2" dir="auto" placeholder="Follow-up: now only Dubai / as pie chart"><button class="btn" id="go2" data-i="run">Run</button><span class="hint" id="live" style="align-self:center"></span></div>
- <div class="hint" id="hint2"></div><details class="log"><summary id="ls2">Command log</summary><ol id="log2"></ol></details>
+ <div class="hint" id="hint2"></div><div class="chips dym" id="dym2"></div><details class="log"><summary id="ls2">Command log</summary><ol id="log2"></ol></details>
  <h2 id="zt"></h2><div id="why" class="why"></div>
  <div class="ex"><button class="btn g sm" id="xl">⬇ Excel</button><button class="btn g sm" id="cp" data-i="copy">Copy table</button><button class="btn g sm" id="pdf">🖨 PDF</button><button class="btn g sm" id="fav" data-i="savefav">☆ Save to favourites</button><button class="btn g sm" id="say" data-i="readout">🔊 Read out</button></div>
  <div class="card" id="zc" hidden><canvas id="zch"></canvas></div><div id="rep" class="rep" hidden></div><div class="tw" id="twrap"><table id="tb"></table></div></section>
@@ -103,6 +103,7 @@ th.hl,td.hl{background:rgba(245,184,61,.14)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="vd-clean.js"></script>
+<script src="vd-match.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);let R=[],H=[],T={},CH=[],ZCH=null,TABLES=[],CUR=0,JOINS=[],LK={},HK=new Set(),FNAME='';
@@ -144,7 +145,17 @@ $('f').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('upmsg').text
 $('demo').onclick=()=>{FNAME='Sample data';WB=null;load(demoData());drawClean()};
 function load(sh){TABLES=combine(sh);$('up').hidden=true;$('app').hidden=false;LASTP=null;
  $('ds').innerHTML=TABLES.map((t,i)=>'<option value="'+i+'">'+esc(t.name)+'</option>').join('');$('ds').hidden=TABLES.length<2;useTable(0)}
-function useTable(i){CUR=i;$('ds').value=i;R=TABLES[i].rows;H=TABLES[i].cols;LK={};HK=new Set(H.map(nk));profile();build();drawLog()}
+function useTable(i){CUR=i;$('ds').value=i;R=TABLES[i].rows;H=TABLES[i].cols;LK={};HK=new Set(H.map(nk));profile();IDX=window.VDM?VDM.index(R,H,T):null;build();drawLog()}
+/* ---------- misheard names: sound-alike matching (vd-match.js) ---------- */
+let IDX=null;
+const SKIPW=()=>new Set([...GSTOP,...STOP,...H.map(h=>h.toLowerCase()),...[].concat(...H.map(h=>wds(h.toLowerCase()))),'show','give','details','detail','list','data','what','is','are','how','many','much','who','whose','which','compare','trend','in','on','at','to','from','all','each','every','please','tell','find','search','get','bottom','lowest','highest','first','last','this','that','these','those','week','day','days','today','yesterday','sale','sales','profit','revenue','amount','number','sabse','jyada','zyada','kam','kiski','kiska','kaun','batao','dikhao','hai','ka','ki','ke','mein','aur','wala','wali','report','summary','overview','ascending','descending','sort','sorted','percent','percentage','share','group','groups','chart','graph','table','value','values']);
+function dym(txt,amb){const q=L('Which one did you mean?','أيّها تقصد؟','आपका मतलब कौन सा था?');
+ const h='<span>'+esc(q)+'</span>'+amb.map((a,i)=>'<button type="button" data-d="'+i+'" dir="auto">'+esc(a.val)+' <small>('+esc(a.col)+')</small></button>').join('');
+ ['dym','dym2'].forEach(id=>{const el=$(id);if(!el)return;el.innerHTML=h;el.onclick=ev=>{const b=ev.target.closest('[data-d]');if(!b)return;const a=amb[+b.dataset.d];VDM.remember(a.heardRaw,a.col,a.val);clearDym();exec(txt,'typed')}});
+ SPOKEN=q+' '+amb.slice(0,3).map(a=>a.val).join(L(' or ',' أو ',' या '));DID=L('Asked which one: ','سألت أيّها: ','पूछा कौन सा: ')+amb.map(a=>a.val).join(' / ')}
+function clearDym(){['dym','dym2'].forEach(id=>{const el=$(id);if(el)el.innerHTML=''})}
+function mhint(txt){if(!window.VDM||!IDX)return'';const r=VDM.find(txt,IDX,{loose:true,skip:SKIPW()}),l=r.list.filter(x=>x.score>=.7).slice(0,8);
+ return l.length?'Values in the data that sound like words in the question (speech often mishears names; use the exact value, and if two fit equally well use action "unknown" and say which ones in explain): '+l.map(x=>JSON.stringify(x.heardRaw)+' -> '+x.col+' = '+JSON.stringify(x.val)+' ('+Math.round(Math.min(1,x.score)*100)+'%)').join('; ')+'\n':''}
 $('ds').onchange=e=>{closeZ();useTable(+e.target.value)};
 function combine(sheets){
  const groups=[];
@@ -369,7 +380,11 @@ function runRules(txt){RES=true;INFO=[];HEARD=txt;BRAIN_USED='rules';let q=txt.t
  const sw=q.match(/^(?:open |show |go to )?(?:sheet|ورقة|الورقة|شيت|शीट)\s+(.+?)(?:\s+(?:खोलो|दिखाओ))?$/);
  if(sw&&TABLES.length>1){const t=/^(all|combined|linked|كل|الكل|جميع)/.test(sw[1])?0:TABLES.findIndex(x=>x.name===fz(sw[1],TABLES.map(y=>y.name)));if(t>=0){closeZ();useTable(t);say('Data: '+TABLES[t].name);DID='Opened data: '+TABLES[t].name;return}}
  const N=cols('num'),C=cols('cat'),used=new Set();let rows=R,tags=[],qn=q,LKP='';
- C.forEach(c=>{const vals=[...new Set(R.map(r=>String(r[c])))].filter(x=>!N.some(h=>nk(h)===nk(x)));const v=fz(q,vals);if(v!==null){rows=rows.filter(r=>String(r[c])===v);tags.push(c+' = '+v);INFO.push({c,h:'Filter: '+c+' = '+v});used.add(c);qn=qn.split(v.toLowerCase()).join(' ')}});
+  /* names the speech engine misheard ("jubai" for "Zubair"): match by sound against every value; ask when two fit */
+ if(window.VDM&&IDX){const fm=VDM.find(qn,IDX,{skip:SKIPW(),exclude:used});
+  if(fm.amb){dym(txt,fm.amb);return}
+  if(fm.best){const b=fm.best,bv=String(b.val);rows=rows.filter(r=>String(r[b.col])===bv);tags.push(b.col+' = '+bv);INFO.push({c:b.col,h:(b.learned?L('Remembered ','تذكرت ','याद से '):L('Heard ','سمعت ','सुना '))+'"'+b.heardRaw+'" → '+bv});used.add(b.col);LKP=bv;qn=qn.replace(b.heardRaw,' ')}}
+ C.forEach(c=>{const vals=[...new Set(R.map(r=>String(r[c])))].filter(x=>!N.some(h=>nk(h)===nk(x)));const v=fz(qn,vals);if(v!==null){rows=rows.filter(r=>String(r[c])===v);tags.push(c+' = '+v);INFO.push({c,h:'Filter: '+c+' = '+v});used.add(c);qn=qn.split(v.toLowerCase()).join(' ')}});
  cols('text').concat(cols('id')).forEach(c=>{if(!LK[c]){LK[c]=new Map();R.forEach(r=>{const k=nk(r[c]);if(k.length>=2&&!LK[c].has(k))LK[c].set(k,String(r[c]))})}
   const w=wds(qn);let hit=null;
   outer:for(let l=Math.min(4,w.length);l>=1;l--)for(let i=0;i+l<=w.length;i++){const k=nk(w.slice(i,i+l).join(''));if((k.length>=3||/\d/.test(k))&&LK[c].has(k)&&!HK.has(k)&&!STOP.has(k)){hit=[LK[c].get(k),w.slice(i,i+l)];break outer}}
@@ -441,6 +456,7 @@ function prompt(txt){const today=new Date();return`You turn a spoken or typed qu
 Data: "${TABLES[CUR].name}", ${R.length} rows. Other data views: ${JSON.stringify(TABLES.map(t=>t.name))}. Today: ${today.getFullYear()}-${today.getMonth()+1}-${today.getDate()}.
 Columns (exact names, type, examples):
 ${schema()}
+${mhint(txt)}
 Previous plan (use it for follow-ups like "now only Dubai", "as pie chart", "and by month"; start fresh if the question is new): ${LASTP?JSON.stringify(LASTP):'none'}
 Question (speech recognition may mishear words, e.g. "reason"="region", "seem"="same"; it may be in English, Arabic, Hindi, Hinglish (Hindi in Latin letters, e.g. "sabse jyada salary kiski hai" = whose salary is highest) or any other language, and column names may be spoken in another script, e.g. Hindi "रीजन"="Region", "रेवेन्यू"="Revenue"): ${JSON.stringify(txt)}
 Plan fields:
@@ -462,7 +478,9 @@ async function askAI(txt){const p=prompt(txt),b=brain();let text='';
  const m=text.match(/\{[\s\S]*\}/);if(!m)throw new Error('AI gave no plan');return JSON.parse(m[0])}
 const col=c=>{if(!c)return null;if(H.includes(c))return c;const f=H.find(h=>nk(h)===nk(c));return f||fz(String(c).toLowerCase(),H)};
 const toD=v=>{if(v instanceof Date)return v;const m=String(v).match(/(\d{4})-(\d{1,2})-(\d{1,2})/);return m?new Date(+m[1],m[2]-1,+m[3]):new Date(v)};
-function applyF(rows,fs,tags){const now=new Date();(fs||[]).forEach(f=>{const c=col(f.col);if(!c)return;const v=f.value,op=f.op||'eq',isD=T[c]==='date';let fn,lb;
+function applyF(rows,fs,tags){const now=new Date();(fs||[]).forEach(f=>{const c=col(f.col);if(!c)return;let v=f.value;const op=f.op||'eq',isD=T[c]==='date';let fn,lb;
+ /* the AI may pass on a misheard name: snap it to the closest-sounding value of that column */
+ if((op==='eq'||op==='in')&&window.VDM&&IDX&&T[c]!=='num'&&!isD){const fix=x=>{if(x==null||x===''||R.some(r=>nk(r[c])===nk(x)))return x;const s=VDM.snap(String(x),c,IDX);if(s){INFO.push({c,h:L('Heard ','سمعت ','सुना ')+'"'+x+'" → '+s.val});return s.val}return x};v=op==='in'?[].concat(v).map(fix):fix(v)}
  const eq=(x,y)=>nk(x)===nk(y)||(y!==''&&y!=null&&!isNaN(+y)&&+x===+y);
  if(op==='eq'){fn=r=>eq(r[c],v);lb='= '+v}else if(op==='neq'){fn=r=>!eq(r[c],v);lb='≠ '+v}
  else if(op==='in'){const a=[].concat(v);fn=r=>a.some(y=>eq(r[c],y));lb='in '+a.join(', ')}
@@ -507,7 +525,7 @@ function addColumn(nc){const name=String(nc.name||'New column').slice(0,60),f=St
 
 /* ---------- running a command: AI first, offline rules as backup ---------- */
 const LOG=[];let BUSY=false;
-async function exec(txt,src){txt=String(txt||'').trim();if(!txt||BUSY)return;BUSY=true;DID='';RES=true;SPOKEN='';INFO=[];HEARD=txt;let via='rules',note='';
+async function exec(txt,src){txt=String(txt||'').trim();if(!txt||BUSY)return;clearDym();BUSY=true;DID='';RES=true;SPOKEN='';INFO=[];HEARD=txt;let via='rules',note='';
  const b=brain();$('bdot').className='dot busy';say(L('Thinking…','جارٍ التفكير…','सोच रहा हूँ…'));
  try{if(b!=='rules'){try{const p=await askAI(txt);via='ai';HEARD=txt;execPlan(p);if(RES&&p.action!=='zoom_out'&&p.action!=='open_sheet'&&p.action!=='add_column')LASTP=p}
    catch(e){note=L('AI unavailable (','الذكاء الاصطناعي غير متاح (','AI उपलब्ध नहीं (')+(e.code||e.message||e)+L(') — used offline rules',') — تم استخدام القواعد',') — offline नियम इस्तेमाल हुए');INFO=[];RES=true;DID='';SPOKEN='';runRules(txt)}}
@@ -548,12 +566,15 @@ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let on=false,rec=null,timer=null,buf='',skip=0,last=0;
 function say(t){$('hint').textContent=t;$('hint2').textContent=t}
 function setMic(v){on=v;['mic','mic2'].forEach(i=>$(i).classList.toggle('on',v))}
-function fire(){const t=buf.trim();buf='';$('live').textContent='';if(t)exec(t,'voice');skip=last}
+let ALTS=[];
+function fire(){let t=buf.trim();buf='';if(t&&ALTS.length&&window.VDM&&IDX){try{t=VDM.pick([t,...ALTS],IDX,SKIPW())}catch(x){}}ALTS=[];$('live').textContent='';if(t)exec(t,'voice');skip=last}
 function wireDict(d){d.onPartial(({text})=>{const s=(buf+' '+text).trim();$('cmd').value=s;$('live').textContent=s;clearTimeout(timer)});
  d.onFinal(({text})=>{buf=(buf+' '+text).trim();$('cmd').value=buf;$('live').textContent=buf;clearTimeout(timer);timer=setTimeout(fire,2000)});
  d.onState(({state})=>{if(state==='idle'&&on){setMic(false)}})}
-function start(){if(!on)return;rec=new SR();skip=0;last=0;rec.lang=LANGS[li].sr;rec.continuous=true;rec.interimResults=true;
- rec.onresult=e=>{last=e.results.length;buf=Array.from(e.results).slice(skip).map(r=>r[0].transcript).join(' ').trim();$('cmd').value=buf;$('live').textContent=buf;clearTimeout(timer);timer=setTimeout(fire,2000)};
+function start(){if(!on)return;rec=new SR();skip=0;last=0;rec.lang=LANGS[li].sr;rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=5;
+ rec.onresult=e=>{last=e.results.length;const rs=Array.from(e.results).slice(skip);buf=rs.map(r=>r[0].transcript).join(' ').trim();
+  /* the speech engine's other guesses for the last phrase, tried when the first names nothing in the data */
+  const lr=rs[rs.length-1],pre=rs.slice(0,-1).map(r=>r[0].transcript).join(' ');ALTS=lr&&lr.length>1?Array.from(lr).slice(1).map(a=>(pre+' '+a.transcript).trim()):[];$('cmd').value=buf;$('live').textContent=buf;clearTimeout(timer);timer=setTimeout(fire,2000)};
  rec.onerror=e=>{if(e.error==='no-speech'||e.error==='aborted')return;const b=IN_CLAUDE?L('Mic is not available here. Download the HTML and open it in Chrome.','الميكروفون غير متاح هنا.','यहाँ mic उपलब्ध नहीं। HTML download करके Chrome में खोलें।'):L('Mic permission denied. Click the lock icon in the address bar, allow Microphone, then reload.','تم رفض إذن الميكروفون.','Mic की अनुमति नहीं मिली। Address bar में ताले पर click करके Microphone को Allow करें, फिर reload करें।');const m={'not-allowed':b,'service-not-allowed':b,'audio-capture':L('No microphone found.','لا يوجد ميكروفون.','कोई microphone नहीं मिला।'),'network':L('Voice needs an internet connection.','الصوت يحتاج إلى إنترنت.','आवाज़ के लिए internet चाहिए।')};setMic(false);say(m[e.error]||('Voice error: '+e.error))};
  rec.onend=()=>{if(on)setTimeout(start,150)};
  try{rec.start();say(L('Listening… speak, then pause 2 seconds','أستمع… تحدث ثم توقف ثانيتين','सुन रहा हूँ… बोलिए, फिर 2 सेकंड रुकिए'))}catch(x){}}

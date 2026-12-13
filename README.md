@@ -20,12 +20,25 @@ Real-world sheets are rarely clean. `vd-clean.js` turns each uploaded sheet into
 
 The page shows a report of every fix, a **Show original data** switch, and **Download cleaned Excel**. All cleaning and calculations run in the browser; only column names and a few example values are sent to the AI.
 
+## Misheard names (voice)
+
+Speech engines mishear names: "Zubair" comes out as "Jubair" or "jubai", "Mohammed" as "Muhammad", Arabic or Hindi script instead of English. `vd-match.js` matches what was heard **by sound** against every value in the file:
+
+- sound keys fold letters people and engines swap (z/j, q/k, ph/f, kh/k, sh/s, w/v, vowels, double letters, a dropped last sound) and ignore "Al", "LLC", "Bin" …
+- Hindi (Devanagari) and Arabic script are read as Latin sounds; Arabic is compared on consonants because it has no short vowels
+- the longest phrase that names something wins ("barka tower" over "tower")
+- when two values fit equally well it **asks** with tappable chips (and says the question aloud) instead of guessing
+- the choice is **remembered** in that browser, so the same mishearing goes straight through next time
+- the speech engine's alternative transcripts are tried, and the one that names something in the data is used
+- the AI gets the sound-alike values in its prompt, and any name it returns that is not in the data is snapped to the closest-sounding value
+
 ## Files
 
 | File | What it is |
 |---|---|
 | `index.html` | The whole app (UI, charts, voice, AI command understanding) |
 | `vd-clean.js` | Auto-clean engine, loaded by `index.html` |
+| `vd-match.js` | Sound-alike matcher for misheard names |
 | `tests/` | Engine tests: messy samples plus 14 worst-case files in `tests/worst/` (60 checks) |
 
 ## Run it
