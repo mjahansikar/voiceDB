@@ -35,6 +35,9 @@ const idx2 = M.index([{ A: 'Electricity & Water Chrgs [Office]' }, { A: 'Electri
 const w2 = (q, want) => { const r = M.find(q, idx2, {}), got = r.best ? r.best.val : r.amb ? 'ASK ' + r.amb.length : 'nothing', ok = got === want; ok ? pass++ : fail++; console.log((ok ? 'ok   ' : 'FAIL ') + JSON.stringify(q).padEnd(42) + ' -> ' + got + (ok ? '' : '   (wanted ' + want + ')')) };
 w2('how much did we spend on electricity', 'ASK 2'); w2('टोटल खर्च का इलेक्ट्रिसिटी में कितना खर्च हुआ', 'ASK 2'); w2('electricity office', 'Electricity & Water Chrgs [Office]');
 w2('did', 'nothing'); w2('total kharch', 'nothing'); w2('ali', 'Ali Store'); w2('al dhaid farm', 'Farm Expenses - Al Dhaid');
+const idx3 = M.index([{ S: 'Direct Income', G: 'Buildings Income' }, { S: 'Direct Expenses', G: 'Direct Expenses' }, { S: 'Indirect Income', G: 'Other Income' }], ['S', 'G'], { S: 'text', G: 'text' });
+const w3 = (q, want) => { const r = M.find(q, idx3, { skip: new Set(['expense', 'expenses', 'income', 'percent']) }), got = r.best ? r.best.val : r.amb ? 'ASK ' + r.amb.map(x => x.val).join(' / ') : 'nothing', ok = got === want; ok ? pass++ : fail++; console.log((ok ? 'ok   ' : 'FAIL ') + JSON.stringify(q).padEnd(42) + ' -> ' + got + (ok ? '' : '   (wanted ' + want + ')')) };
+w3('direct expenses ka kitna percent hai', 'Direct Expenses'); w3('direct income', 'Direct Income'); w3('direct', 'ASK Direct Income / Direct Expenses');
 console.log('--- learning: after the user picks once, the same mishearing goes straight through ---');
 M.remember('barka tower', 'Customer', 'Al Barakah Tower 1'); want('barka tower', 'Al Barakah Tower 1');
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exitCode = fail ? 1 : 0;

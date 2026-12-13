@@ -342,6 +342,18 @@ function reportView(rows,tg){const n0=mainNum(),gc=goodCats(),DC=cols('date')[0]
  $('rep').innerHTML=secs.map((s,i)=>'<div class="card"><h3>'+esc(s.name)+'</h3>'+(s.name==='Insights'?'<ul>'+s.body.map(x=>'<li dir="auto">'+esc(x[0])+'</li>').join('')+'</ul>':'<div class="tw"><table>'+tableHTML(s.head,s.body,null,true,false,0)+'</table></div>')+'</div>').join('');
  EXP=secs;$('zoom').classList.add('open')}
 function closeZ(){$('zoom').classList.remove('open')}
+/* ---------- calculations: percent, ratio, difference … always computed here, never by the AI ---------- */
+function calcView(p){const parts=p.parts||{},keys=Object.keys(parts).filter(k=>/^[a-f]$/.test(k));if(!keys.length||!p.formula){RES=false;say(L('The AI did not give a calculation I can run.','لم يقدّم الذكاء الاصطناعي عملية حسابية قابلة للتنفيذ.','AI ने ऐसा हिसाब नहीं दिया जो चलाया जा सके।'));return}
+ const f=String(p.formula);if(!/^[\sa-f\d.+\-*/()]+$/.test(f)||/[a-f]{2}/.test(f.replace(/\s+/g,''))){RES=false;say(L('Formula not allowed: ','صيغة غير مسموحة: ','यह formula मान्य नहीं: ')+f);return}
+ const vals=keys.map(k=>{const pt=parts[k]||{},tg=[],rows=applyF(R,pt.filters,tg),vc=col(pt.value&&pt.value.col),ag=(pt.value&&pt.value.agg)||(vc?'sum':'count');
+  return{k,lab:(p.labels&&p.labels[k])||(ag==='count'?L('Count','عدد','गिनती'):lab(ag,vc))+(tg.length?' ('+tg.join(', ')+')':''),v:agg(rows.map(r=>vc&&ag!=='count'?r[vc]:1),vc?ag:'count'),n:rows.length}});
+ let res=NaN;try{res=new Function(...keys,'return ('+f+')')(...vals.map(x=>x.v))}catch(e){}
+ return calcShow(p.title||L('Calculation','عملية حسابية','हिसाब'),vals,res,p.unit,f)}
+function calcShow(t,vals,res,unit,f){const pc=unit==='%'||/%/.test(unit||'');const fmt=x=>isFinite(x)?(pc?x.toFixed(2)+'%':nf(x)):L('cannot be calculated (division by zero or missing data)','لا يمكن حسابه','हिसाब नहीं हो सकता (शून्य से भाग या data नहीं)');
+ const body=vals.map(x=>[x.lab,x.v,x.n]);body.push([L('Result','النتيجة','नतीजा')+' ('+f+')',fmt(res),'']);
+ SPOKEN=t+': '+fmt(res)+'. '+vals.map(x=>x.lab+' '+nf(x.v)).join(', ');INFO.push({c:'',h:L('Calculated here: ','حُسب هنا: ','यहीं हिसाब हुआ: ')+f});
+ const ch=pc&&vals.length===2&&vals[1].v>0&&vals[0].v>=0&&vals[0].v<=vals[1].v?{type:'doughnut',labels:[vals[0].lab,L('Rest','الباقي','बाकी')],sets:[{data:[vals[0].v,vals[1].v-vals[0].v],backgroundColor:[pal[0],pal[1]]}]}:null;
+ showZ(t+' = '+fmt(res),vals.length+L(' numbers',' أرقام',' numbers'),ch,[L('Part','الجزء','हिस्सा'),L('Value','القيمة','value'),L('Records','السجلات','records')],body,[false,true,false],true,false)}
 
 /* ---------- understanding commands ---------- */
 function sk(k){return k.charAt(0)+k.slice(1).replace(/[aeiouy]/g,'')}
@@ -418,6 +430,15 @@ function runRules(txt){RES=true;INFO=[];SUBS=[];HEARD=txt;BRAIN_USED='rules';let
   else if((m=qn.match(new RegExp('(?:above|over|more than|greater than|at least|minimum of|>=?)\\s*'+NUM)))||(m=qn.match(new RegExp(NUM+'\\s*(?:se|से)\\s*(?:zyada|jyada|adhik|upar|ज़्यादा|ज्यादा|अधिक|ऊपर)')))){const a=pv(m[1],m[2]);f=x=>x>a;lb='> '+nf(a)}
   else if((m=qn.match(new RegExp('(?:below|under|less than|at most|upto|up to|<=?)\\s*'+NUM)))||(m=qn.match(new RegExp(NUM+'\\s*(?:se|से)\\s*(?:kam|neeche|कम|नीचे)')))){const a=pv(m[1],m[2]);f=x=>x<a;lb='< '+nf(a)}
   if(f){rows=rows.filter(r=>typeof r[nc]==='number'&&f(r[nc]));if(lb[0]==='<'){const z=rows.filter(r=>!r[nc]).length;if(z&&z>=rows.length*.3)rows=rows.filter(r=>r[nc])}tags.push(nc+' '+lb);INFO.push({c:nc,h:'Filter: '+nc+' '+lb});qn=qn.replace(m[0],' ')}}
+ /* "what percent of total expense is electricity" / "electricity kitna percent" / "बिजली का प्रतिशत": filtered total ÷ overall total */
+ const PCTQ=/percent|percentage|\bpct\b|%|pratishat|pratisat|fisadi|\bshare\b|hissa|प्रतिशत|परसेंट|पर्सेंट|फ़ीसदी|फीसदी|हिस्सा|نسبة|بالمئة|في المئة/.test(q);
+ /* a common word like "rental" or "bldg" narrows the rows by text when asking for a share */
+ if(PCTQ&&nc&&!tags.length){const sk=SKIPW(),kw=wds(qn).filter(w=>w.length>=3&&!sk.has(w)&&!/^\d+$/.test(w)&&!/percent|share|hissa|pratishat/.test(w)),tc=H.filter(h=>T[h]!=='num'&&T[h]!=='date');if(kw.length){const hit=rows.filter(r=>kw.some(w=>tc.some(h=>String(r[h]).toLowerCase().includes(w))));if(hit.length&&hit.length<rows.length){rows=hit;tags.push(L('text contains ','النص يحتوي ','text में ')+'"'+kw.join(' ')+'"')}}}
+ /* no number column named: use the one where these rows actually have amounts (electricity has Expense, not Income) */
+ const ncP=PCTQ&&tags.length&&!mc.some(h=>T[h]==='num')?(N.filter(h=>!NOSUM.test(h)).map(h=>[h,Math.abs(agg(rows.map(r=>r[h]),'sum'))]).sort((a,b)=>b[1]-a[1])[0]||[nc])[0]:nc;
+ if(ncP&&T[ncP]==='num'&&tags.length&&PCTQ&&/percent|percentage|\bpct\b|%|pratishat|pratisat|fisadi|\bshare\b|hissa|प्रतिशत|परसेंट|पर्सेंट|फ़ीसदी|फीसदी|हिस्सा|نسبة|بالمئة|في المئة/.test(q)){
+  const part=agg(rows.map(r=>r[ncP]),'sum'),base=agg(R.map(r=>r[ncP]),'sum');INFO.push({c:ncP,h:L('Share of total ','نسبة من إجمالي ','कुल का हिस्सा: ')+ncP});
+  return calcShow(L('Share of total ','نسبة من إجمالي ','कुल ')+ncP+L('',' ','में हिस्सा')+(tags.length?'  ('+tags.join(', ')+')':''),[{k:'a',lab:tags.map(t=>t.split(' = ').pop()).join(', ').slice(0,80),v:part,n:rows.length},{k:'b',lab:L('Total ','إجمالي ','कुल ')+ncP,v:base,n:R.length}],base?part/base*100:NaN,'%','a/b*100')}
  let dims=hits.filter(x=>(T[x.h]==='cat'||T[x.h]==='date')&&!used.has(x.h)).map(x=>({h:x.h,i:x.i,m:'month'}));
  const tw=wds(qt),ti=tw.findIndex(w=>/^(month|months|monthly|شهر|الشهر|شهري|اشهر|أشهر|الأشهر|महीना|महीने|महीनेवार|मासिक)$/.test(w)),yi=tw.findIndex(w=>/^(year|years|yearly|annual|سنة|السنة|سنوي|عام|العام|سنوات|साल|वर्ष|सालाना)$/.test(w));
  if(DC){const dd=dims.find(d=>d.h===DC);if(yi>=0){if(dd)dd.m='year';else dims.push({h:DC,i:yi,m:'year'})}else if(ti>=0&&!dd)dims.push({h:DC,i:ti,m:'month'})}
@@ -479,7 +500,7 @@ ${mhint(txt)}
 Previous plan (use it for follow-ups like "now only Dubai", "as pie chart", "and by month"; start fresh if the question is new): ${LASTP?JSON.stringify(LASTP):'none'}
 Question (speech recognition may mishear words, e.g. "reason"="region", "seem"="same"; it may be in English, Arabic, Hindi, Hinglish (Hindi in Latin letters, e.g. "sabse jyada salary kiski hai" = whose salary is highest) or any other language, and column names may be spoken in another script, e.g. Hindi "रीजन"="Region", "रेवेन्यू"="Revenue"): ${JSON.stringify(txt)}
 Plan fields:
-{"action": one of "records"|"value"|"group"|"pivot"|"same"|"distinct"|"report"|"add_column"|"open_sheet"|"zoom_out"|"unknown",
+{"action": one of "records"|"value"|"group"|"pivot"|"same"|"distinct"|"report"|"calc"|"add_column"|"open_sheet"|"zoom_out"|"unknown",
  "filters":[{"col":"<column>","op":"eq|neq|in|gt|gte|lt|lte|contains|month|year|last_days|between","value":<value or array>,"year":<optional with month>}],
  "rows":{"col":"<column>","bucket":"none|day|month|quarter|year"}, "cols":{"col":"<column>","bucket":"..."},
  "value":{"col":"<number column or null>","agg":"sum|avg|count|min|max|distinct"},
@@ -487,7 +508,8 @@ Plan fields:
  "sort":"desc|asc|null","limit":<number or null>,"show":["<columns to highlight>"],"chart":"bar|line|pie|doughnut|null",
  "new_column":{"name":"<name>","formula":"<arithmetic using [Column] names, e.g. [Profit]/[Revenue]*100>"},
  "sheet":"<data view name>","title":"<short title in the question's language>","explain":"<one short line: how you understood it, in the question's language>"}
-Rules: records=list rows (top/lowest N: sort+limit+value.col). value=one number (max/min shows the record; for "who/whose/kiski/من" questions set entity to the person column so each person appears once). group=one dimension in rows. pivot=rows AND cols. same="how many have the same X" (target X; entity for people). distinct="how many different X". report=full summary. Match misheard words to the closest column or value. Use only listed column names and values. Months are 1-12. If impossible, action "unknown" with explain.`}
+Rules: records=list rows (top/lowest N: sort+limit+value.col). value=one number (max/min shows the record; for "who/whose/kiski/من" questions set entity to the person column so each person appears once). group=one dimension in rows. pivot=rows AND cols. same="how many have the same X" (target X; entity for people). distinct="how many different X". report=full summary. Match misheard words to the closest column or value. Use only listed column names and values. Months are 1-12. calc=any arithmetic on totals: percent of total, share, ratio, difference, margin, growth, average per item. Give "parts": {"a":{"filters":[...],"value":{"col":"<number column or null>","agg":"sum|avg|count|min|max|distinct"}},"b":{...}} (letters a..f), "formula" using those letters, numbers and + - * / ( ) only (e.g. "a/b*100", "a-b", "(a-b)/b*100"), "unit":"%"|"number", and "label" for each part in "labels":{"a":"Electricity expense","b":"Total expense"}. Example: "what percent of total expense is electricity" -> calc with a = Expense sum filtered to electricity accounts, b = Expense sum with no filter, formula "a/b*100", unit "%".
+Never drop part of the question. If one part cannot be done with these actions, do the rest and say exactly what was left out in explain. If impossible, action "unknown" with explain.`}
 async function askAI(txt){const p=prompt(txt),b=brain();let text='';
  if(b==='claude'){const r=await SAMPLE(p,{modelTier:'quick',cache:false});text=r.text}
  else{const s=ST(),url=s.srv||'https://api.anthropic.com/v1/messages',h={'content-type':'application/json'};
@@ -519,6 +541,7 @@ function execPlan(p){SUBS=[];const A=p.action||'unknown';if(p.explain)INFO.push(
  const vc=col(p.value&&p.value.col),ag=(p.value&&p.value.agg)||(vc?'sum':'count'),vn=ag==='count'?null:vc,vk=vn?ag:'count',lim=+p.limit||0,show=(p.show||[]).map(col).filter(Boolean);
  const ttl=x=>(p.title||x)+tg;
  if(A==='report')return reportView(rows,tg);
+ if(A==='calc')return calcView(p);
  if(A==='same'){const t=col(p.target)||show[0];if(!t){RES=false;return}return sameView(rows,t,col(p.entity),tg)}
  if(A==='distinct'){const t=col(p.target)||show[0];if(!t){RES=false;return}const e=col(p.entity);return e&&nk(e)===nk(t)?peopleView(rows,e,tg):distinctView(rows,t,tg)}
  if(A==='pivot'){const a=col(p.rows&&p.rows.col),b=col(p.cols&&p.cols.col);if(!a||!b){RES=false;return}return openPivot(rows,{h:a,m:p.rows.bucket},{h:b,m:p.cols.bucket},vn,vk,tg,{asc:p.sort==='asc',num:lim,chart:p.chart})}

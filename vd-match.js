@@ -30,7 +30,7 @@
   const FILLER = new Set(['al', 'el', 'ul', 'il', 'the', 'llc', 'l.l.c', 'co', 'company', 'est', 'establishment', 'fze', 'fzc', 'fzco', 'ltd', 'limited', 'pvt', 'inc', 'and', '&', 'bin', 'ibn', 'bint', 'mr', 'mrs', 'ms', 'dr', 'sh', 'shk', 'sheikh', 'shaikh']);
   const ASK = new Set(('did do does done we our us you your i my me spend spent spending paid pay pays cost costs much many how what which when where why show give tell total totals sum overall '
     + 'kitna kitni kitne kitana kitani hua hui hue tha thi the kharch kharcha kharche kharchaa kharach ka ki ke ko men mein mai main par pe se aur hai hain kya kaun kab kahan sabse jyada zyada kam '
-    + 'batao bataiye dikhao dikhaiye chahiye wala wali wale kul jod totala tatal').split(' '));
+    + 'batao bataiye dikhao dikhaiye chahiye wala wali wale kul jod totala tatal hissa hisa percent percentage pratishat pratisat share parasenta parsenta').split(' '));
   /* sound key: letters that people and speech engines swap are folded together */
   function key(w) {
     let s = latin(w).replace(/[^a-z0-9]/g, '');
@@ -152,10 +152,15 @@
     /* the longest phrase that names something wins: "barka tower" beats the bare word "tower" */
     const strong = dedupe(found.filter(f => f.score >= min).sort((a, b) => b.l - a.l || b.score - a.score));
     if (!strong.length) return { best: null, amb: null, list };
+    /* tie-break: the value that shares more of the user's actual words wins ("direct expenses" -> Direct Expenses, not Direct Income) */
+    const qw = new Set(words(text)), ov = f => { const e = idx.ent.find(x => x.col === f.col && x.val === f.val); let n = 0; if (e) e.rw.forEach(w => { if (qw.has(w)) n++ }); return n };
+    { const same = strong.filter(f => f.i === strong[0].i && f.l === strong[0].l && f.score >= strong[0].score - .04);
+      if (same.length > 1) { const o = same.map(ov), mx = Math.max(...o); if (o.filter(x => x === mx).length === 1 || new Set(same.filter((f, k) => o[k] === mx).map(f => f.val.toLowerCase())).size === 1) { const w = same[o.indexOf(mx)]; strong.splice(strong.indexOf(w), 1); strong.unshift(w); for (const f of same) if (f !== w && f.val.toLowerCase() !== w.val.toLowerCase()) f.score = Math.min(f.score, w.score - .05) } } }
     const top = strong[0];
     /* other different values that fit the same words almost as well: ask, don't guess */
     const rivals = strong.filter(f => f !== top && f.score >= top.score - .04 && f.i === top.i && f.l === top.l && f.val.toLowerCase() !== top.val.toLowerCase());
-    if (rivals.length && !top.learned && top.score < 1) return { best: null, amb: [top, ...rivals].slice(0, 6), list };
+    const uniq = arr => arr.filter((f, k) => arr.findIndex(g => g.val.toLowerCase() === f.val.toLowerCase()) === k);
+    if (rivals.length && !top.learned && top.score < 1) return { best: null, amb: uniq([top, ...rivals]).slice(0, 6), list };
     if (rivals.length && top.score === 1 && rivals.some(r => r.score === 1) && !top.learned) return { best: null, amb: [top, ...rivals.filter(r => r.score === 1)].slice(0, 6), list };
     return { best: top, amb: null, list };
   }
