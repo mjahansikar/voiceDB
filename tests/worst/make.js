@@ -80,4 +80,29 @@ save('10-invoice-register.xlsx', [
   ['INV-003', '2026-01-12 16:45', 'Ali Trading', '(1,200.00)', '5%', 'Refund'],
   ['', '', 'Page Total', '3,450.00', '', ''], ['Page 1 of 2'], ['Continued...'],
   ...page([['INV-004', '2026-02-01 10:00', 'Gulf Co', '800.00', '0%', 'Paid'], ['INV-005', '2026-02-15 11:20', 'Noor LLC', '2,000.00', '5%', 'Paid']], 2).filter(r => r.length)]);
+// 11 three tables side by side, one title across the top
+save('11-side-by-side.xlsx', [
+  ['Branch Report December 2026'], [],
+  ['Product', 'Sales', '', 'Staff', 'Salary', '', 'Expense', 'Amount'],
+  ['Laptop', 5000, '', 'Ali', 9000, '', 'Rent', 12000],
+  ['Phone', 3000, '', 'Sara', 8500, '', 'DEWA', 1800],
+  ['Tablet', 1200, '', 'Omar', 7000, '', 'Internet', 400],
+  ['Total', 9200, '', '', '', '', 'Total', 14200],
+  ['', '', '', 'Noor', 6500]], [[0, 0, 0, 7]]);
+// 12 five tables one below another, titles, uneven gaps, a blank row inside table 3
+save('12-many-stacked.xlsx', [
+  ['January'], ['Item', 'Qty'], ['Pen', 10], ['Book', 4], [],
+  ['February'], ['Item', 'Qty'], ['Pen', 7], [], [],
+  ['Customers'], ['Name', 'City', 'Balance'], ['Ali', 'Dubai', 500], ['Noor', 'Ajman', 250], [], ['Sara', 'Dubai', 125],
+  [], ['Notes for March'], [],
+  ['Supplier', 'Due Date', 'Amount'], ['Gulf Co', '05/03/2026', 900], ['Star LLC', '20/03/2026', 1100], [], [], [],
+  ['Staff', 'Leave Days'], ['Ali', 3], ['Omar', 5], ['Total', 8]]);
+// 13 a 2 x 2 grid of tables
+save('13-grid.xlsx', [
+  ['Region', 'Q1', '', 'Product', 'Units'], ['Dubai', 100, '', 'A', 7], ['Sharjah', 80, '', 'B', 9], [],
+  ['Month', 'Visits', '', 'Agent', 'Calls'], ['Jan', 300, '', 'Ali', 41], ['Feb', 280, '', 'Sara', 38], ['Mar', 310]]);
+// 14 ONE table with an empty spacer column and a blank row in the middle (must stay one table)
+save('14-spacer-column.xlsx', [
+  ['Date', 'Customer', '', 'Amount', 'VAT'], ['01/01/2026', 'Ali', '', 100, 5], ['02/01/2026', 'Noor', '', 200, 10], [],
+  ['03/01/2026', 'Sara', '', 300, 15], ['04/01/2026', 'Omar', '', 400, 20]]);
 console.log('made', fs.readdirSync(D).filter(f => /^\d\d-/.test(f)).length, 'files');

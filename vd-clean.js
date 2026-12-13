@@ -53,7 +53,7 @@ const clTitle=s=>s.length>3&&s===s.toUpperCase()&&/[A-Z]/.test(s)?s.toLowerCase(
 const clHead=v=>v instanceof Date?(v=clMid(v),CL_MON[v.getMonth()]).replace(/^./,c=>c.toUpperCase())+' '+v.getFullYear():String(v).trim();
 
 const clSer=n=>{const t=Math.round((n-25569)*864e5);return new Date(t+new Date(t).getTimezoneOffset()*6e4)};
-function cleanSheet(ws,name,L,part){L=L||(e=>e);part=part||1;
+function clOne(ws,name,L,part){L=L||(e=>e);part=part||1;
  const rep=[],add=(en,ar,hi)=>rep.push(L(en,ar,hi));
  if(!ws||!ws['!ref'])return{name,rows:[],rep,before:0};
  const R0=XLSX.utils.decode_range(ws['!ref']);
@@ -82,10 +82,10 @@ function cleanSheet(ws,name,L,part){L=L||(e=>e);part=part||1;
   const nx=nb.slice(k+1,k+6).map(j=>A[j]),hasN=nx.some(x=>x.some(v=>kind(v)==='n')),fill=nx.length?nx.reduce((s,x)=>s+x.filter(v=>v!=='').length,0)/nx.length:0;
   const sc=ne+(hasN?3:0)+(fill>=ne*.5?1:0)-k*.05;if(sc>best){best=sc;hi=i}});
  if(firstOK>=0)hi=firstOK;
- let head;
+ let head,ttl='';
  if(hi<0){hi=nb.length?nb[0]-1:-1;head=Array.from({length:W},(_,c)=>'Column '+(c+1));add('No header row found — columns named Column 1, 2 …','لم يُعثر على صف عناوين','Header row नहीं मिली — columns के नाम Column 1, 2 … रखे')}
  else{head=A[hi].map(clHead);const prev=nb.filter(i=>i<hi);
-  if(prev.length){const t=prev.map(i=>A[i].filter(v=>v!=='').join(' ')).filter(Boolean);add(prev.length+' title row(s) above the table skipped: '+t.slice(0,2).join(' | ').slice(0,90),'تم تخطي '+prev.length+' صفوف عنوان فوق الجدول',prev.length+' title rows छोड़ीं: '+t.slice(0,2).join(' | ').slice(0,90))}
+  if(prev.length){const t=prev.map(i=>A[i].filter(v=>v!=='').join(' ')).filter(Boolean);ttl=String(t[t.length-1]||'');add(prev.length+' title row(s) above the table skipped: '+t.slice(0,2).join(' | ').slice(0,90),'تم تخطي '+prev.length+' صفوف عنوان فوق الجدول',prev.length+' title rows छोड़ीं: '+t.slice(0,2).join(' | ').slice(0,90))}
   /* two-row header: a group row right above (e.g. "Sales" over "Qty | Amount") */
   const up=hi-1;if(up>=0&&!blank(A[up])&&A[up].filter(v=>v!=='').length>=2&&A[up].every(v=>kind(v)!=='n')&&!A[up].some(v=>/^(sum|count|average|max|min) of |^(column|row) labels$/i.test(String(v)))){let g='';head=head.map((h,c)=>{if(A[up][c]!=='')g=String(A[up][c]);return h&&g&&g!==h?g+' '+h:h||g});add('Two-row header joined into one','تم دمج صفي العناوين','दो लाइन की header को एक किया')}}
  head=head.map((h,c)=>h||'');
@@ -195,10 +195,62 @@ function cleanSheet(ws,name,L,part){L=L||(e=>e);part=part||1;
   add('Wide table ('+per.length+' period columns: '+per.slice(0,3).map(x=>x.h).join(', ')+' …) turned into Period + '+vn.trim()+' rows'+(totC.length?'; "'+totC.join(', ')+'" column dropped (it repeats the sum)':''),'تم تحويل الجدول العريض ('+per.length+' أعمدة فترات) إلى صفوف','चौड़ी table ('+per.length+' महीने/साल वाले columns) को Period + '+vn.trim()+' rows में बदला'+(totC.length?'; "'+totC.join(', ')+'" column हटाया (वो जोड़ ही था)':''));
   rows=out;H2=[...ids,'Period',vn]}
  rows=rows.map(r=>{const o={};H2.forEach(h=>o[h]=r[h]===undefined?'':r[h]);return o});
- const me={name:rest?name+' ('+part+')':name,rows,rep,before,after:rows.length,cols:H2};
- if(rest){const sub=cleanSheet(XLSX.utils.aoa_to_sheet(rest,{cellDates:true}),name,L,part+1);const subs=sub.parts||[sub];if(!sub.parts)sub.name=name+' ('+(part+1)+')';
+ const me={name:rest?name+' ('+part+')':name,rows,rep,before,after:rows.length,cols:H2,title:ttl};
+ if(rest){const sub=clOne(XLSX.utils.aoa_to_sheet(rest,{cellDates:true}),name,L,part+1);const subs=sub.parts||[sub];if(!sub.parts)sub.name=name+' ('+(part+1)+')';
   rep.push(L('Another table found further down in this sheet — shown as its own data view: '+subs.map(x=>x.name).join(', '),'تم العثور على جدول آخر في نفس الورقة — يظهر كبيانات منفصلة','इसी sheet में नीचे एक और table मिली — अलग data view में दिखाई: '+subs.map(x=>x.name).join(', ')));
   return Object.assign(me,{parts:[me,...subs]})}
  return me}
+
+/* ---------- many tables in one sheet: side by side, one below another, or a grid ---------- */
+const clBlankV=v=>v===''||v==null||(typeof v==='string'&&!v.trim());
+const clKind=v=>clBlankV(v)?0:v instanceof Date||typeof v==='number'||clNum(v)!==null||clNum(v,{eu:true})!==null||/^\d{1,4}[\/\-.]\d{1,2}[\/\-.]\d{1,4}\b/.test(clDig(v).trim())?'n':'s';
+/* a block is a table when some row of words is followed by a row holding values */
+function clHeadAt(A,r0,r1,c0,c1){const nb=[];for(let r=r0;r<=r1;r++){let ne=0;for(let c=c0;c<=c1;c++)if(!clBlankV(A[r][c]))ne++;if(ne)nb.push([r,ne])}
+ for(let k=0;k<nb.length-1&&k<30;k++){const[r,ne]=nb[k];if(ne<2)continue;let st=0;for(let c=c0;c<=c1;c++)if(clKind(A[r][c])==='s')st++;if(st/ne<.7)continue;
+  const n1=nb[k+1][0];let hasV=0,ne1=0;for(let c=c0;c<=c1;c++){const v=A[n1][c];if(!clBlankV(v)){ne1++;if(clKind(v)==='n')hasV=1}}if(hasV&&ne1>=2)return r}
+ return -1}
+function clBox(A,r0,r1,c0,c1){let a=r1+1,b=r0-1,c=c1+1,d=c0-1;for(let r=r0;r<=r1;r++)for(let k=c0;k<=c1;k++)if(!clBlankV(A[r][k])){if(r<a)a=r;if(r>b)b=r;if(k<c)c=k;if(k>d)d=k}return b<a?null:[a,b,c,d]}
+/* data columns of a block that hold mostly numbers */
+function clNumCols(A,r0,r1,c0,c1,h){const out=new Set();for(let c=c0;c<=c1;c++){let n=0,t=0;for(let r=h+1;r<=r1;r++){const v=A[r][c];if(clBlankV(v))continue;t++;if(clKind(v)==='n')n++}if(t&&n/t>=.8)out.add(c)}return out}
+function clCut(A,r0,r1,c0,c1,depth){const bx=clBox(A,r0,r1,c0,c1);if(!bx)return[];[r0,r1,c0,c1]=bx;if(depth>8)return[[r0,r1,c0,c1]];
+ /* side by side: empty columns that run the full height of the block */
+ const strips=[];let s=null;for(let c=c0;c<=c1;c++){let e=true;for(let r=r0;r<=r1;r++)if(!clBlankV(A[r][c])){e=false;break}if(e){if(s){strips.push(s);s=null}}else{if(!s)s=[c,c];s[1]=c}}if(s)strips.push(s);
+ if(strips.length>1){/* a strip without its own word column (a spacer inside one table) joins the strip on its left */
+  const ok=st=>{const b=clBox(A,r0,r1,st[0],st[1]);if(!b)return false;const h=clHeadAt(A,b[0],b[1],st[0],st[1]);if(h<0)return false;const nc=clNumCols(A,b[0],b[1],st[0],st[1],h);for(let c=st[0];c<=st[1];c++)if(!nc.has(c)){let t=0;for(let r=h+1;r<=b[1];r++)if(clKind(A[r][c])==='s')t++;if(t)return true}return false};
+  const m=[];strips.forEach(st=>{if(m.length&&!ok(st))m[m.length-1][1]=st[1];else m.push(st.slice())});if(m.length>1&&!ok(m[0])){m[1][0]=m[0][0];m.shift()}
+  if(m.length>1)return[].concat(...m.map(st=>clCut(A,r0,r1,st[0],st[1],depth+1)))}
+ /* one below another: blank-row gaps split the block into bands */
+ const bands=[];let b=null;for(let r=r0;r<=r1;r++){let e=true;for(let c=c0;c<=c1;c++)if(!clBlankV(A[r][c])){e=false;break}if(e){if(b){bands.push(b);b=null}}else{if(!b)b=[r,r];b[1]=r}}if(b)bands.push(b);
+ if(bands.length<2)return[[r0,r1,c0,c1]];
+ const groups=[];let pend=null,cur=null;
+ bands.forEach(([a,z])=>{const h=clHeadAt(A,a,z,c0,c1);let isNew=h>=0;
+  if(isNew&&cur){/* rows after a blank line that look like the table above are its continuation, not a new table */
+   const nc=clNumCols(A,cur[0],cur[1],c0,c1,cur[4]),bx2=clBox(A,a,z,c0,c1),same=bx2&&bx2[2]>=cur[2]&&bx2[3]<=cur[3];
+   let mism=0;for(let c=c0;c<=c1;c++){const v=A[h][c];if(!clBlankV(v)&&clKind(v)==='s'&&nc.has(c))mism++}
+   if(same&&(nc.size?mism===0:false))isNew=false;
+   /* same header text as the table above: a repeated page header, keep together */
+   if(isNew){let eq=0,ne=0;for(let c=c0;c<=c1;c++){const v=A[h][c];if(clBlankV(v))continue;ne++;if(String(v).trim().toLowerCase()===String(A[cur[4]][c]).trim().toLowerCase())eq++}const tl=(x,y)=>{const t=[];for(let r=x;r<y;r++)t.push(A[r].slice(c0,c1+1).filter(v=>!clBlankV(v)).join(' ').trim().toLowerCase());return t.filter(Boolean).join('|')};
+   if(ne&&eq===ne&&!pend&&(h===a||tl(a,h)===tl(cur[0],cur[4])))isNew=false}}
+  if(isNew){const bx3=clBox(A,a,z,c0,c1);cur=[pend?pend[0]:a,z,bx3[2],bx3[3],h];groups.push(cur);pend=null}
+  else if(cur&&!pend){cur[1]=z;const bx3=clBox(A,a,z,c0,c1);cur[2]=Math.min(cur[2],bx3[2]);cur[3]=Math.max(cur[3],bx3[3])}
+  else pend=pend?[pend[0],z]:[a,z]});
+ if(pend&&cur)cur[1]=Math.max(cur[1],pend[1]);
+ if(groups.length<2)return[[r0,r1,c0,c1]];
+ /* the stretch between two tables (a title like "Customers") belongs to the next one */
+ for(let k=1;k<groups.length;k++)if(groups[k][0]>groups[k-1][1]+1){/* rows between were blank or title text; titles were already given to the next group via pend */}
+ return[].concat(...groups.map(g=>clCut(A,g[0],g[1],c0,c1,depth+1)))}
+function cleanSheet(ws,name,L){L=L||(e=>e);if(!ws||!ws['!ref'])return clOne(ws,name,L);
+ const R0=XLSX.utils.decode_range(ws['!ref']);let A=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true,blankrows:true});const W=A.reduce((m,r)=>Math.max(m,r.length),0);A=A.map(r=>{r=r.slice();while(r.length<W)r.push('');return r});
+ if(!A.length||A.length*W>4e6)return clOne(ws,name,L);
+ const regs=clCut(A,0,A.length-1,0,W-1,0);if(regs.length<2)return clOne(ws,name,L);
+ const mg=ws['!merges']||[],parts=[];
+ regs.forEach(([r0,r1,c0,c1])=>{const aoa=A.slice(r0,r1+1).map(r=>r.slice(c0,c1+1)),sub=XLSX.utils.aoa_to_sheet(aoa,{cellDates:true});
+  sub['!merges']=mg.map(m=>({s:{r:m.s.r-R0.s.r-r0,c:m.s.c-R0.s.c-c0},e:{r:Math.min(m.e.r-R0.s.r,r1)-r0,c:Math.min(m.e.c-R0.s.c,c1)-c0}})).filter(m=>m.s.r>=0&&m.s.c>=0&&m.s.r<=r1-r0&&m.s.c<=c1-c0);
+  const c=clOne(sub,name,L,1);(c.parts||[c]).forEach(p=>{if(p.rows.length)parts.push(p)})});
+ if(parts.length<2)return parts[0]||clOne(ws,name,L);
+ const side=regs.some(a=>regs.some(b=>a!==b&&!(a[1]<b[0]||b[1]<a[0])));
+ parts.forEach((p,i)=>{const lb=(p.title&&p.title.length<=40&&!/^(page|printed)/i.test(p.title)?p.title:p.cols.filter(h=>!/^(Section|Category|Sub Category|Group|Type|Period)$/.test(h)).slice(0,2).join(' · ')).replace(/\s*\(\d+\)$/,'');p.name=name+' — '+lb+' ('+(i+1)+')';p.rep=p.rep.filter(x=>!/^Another table found|^تم العثور على جدول آخر|^इसी sheet में नीचे/.test(x))});
+ parts[0].rep.unshift(L('This sheet holds '+parts.length+' separate tables'+(side?' (side by side and/or one below another)':' (one below another)')+' — each gets its own dashboard','تحتوي هذه الورقة على '+parts.length+' جداول منفصلة — لكل جدول لوحة خاصة','इस sheet में '+parts.length+' अलग-अलग tables हैं'+(side?' (बगल-बगल और/या ऊपर-नीचे)':' (ऊपर-नीचे)')+' — हर table का अपना dashboard'));
+ return Object.assign({},parts[0],{parts})}
 
 window.cleanSheet=cleanSheet;

@@ -67,6 +67,7 @@ th.hl,td.hl{background:rgba(245,184,61,.14)}
 .modal input,.modal select{background:var(--bg);border:1px solid var(--ln);color:var(--tx);border-radius:10px;padding:10px;font:16px inherit;font-family:inherit}
 .modal .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 .note{background:rgba(56,189,248,.1);border:1px solid var(--b);border-radius:12px;padding:10px;font-size:.9rem}
+.sth{margin:22px 0 6px;font-size:1.15rem}.tbl{border-top:2px solid var(--ln);padding-top:14px;margin-top:20px}.tbl .th{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}.tbl h3{margin:0;font-size:1.05rem}.tbl small{color:var(--mu)}.sins{margin:6px 0;padding-inline-start:20px;color:var(--mu);display:grid;gap:3px}.sins li::marker{color:var(--a)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media print{.bar,.ex,.log,#hint2,.why{display:none!important}#zoom{position:static;transform:none;opacity:1}main{display:none}}
 </style></head><body><main>
@@ -82,7 +83,7 @@ th.hl,td.hl{background:rgba(245,184,61,.14)}
  <details class="cln" id="clean" hidden><summary id="cls"></summary><div id="clbody"></div></details>
  <div class="chips" id="chips"></div><div class="chips" id="qual"></div>
  <div class="card ins"><h3><span data-i="insights">Automatic insights</span><button class="btn g sm" id="rdins" data-i="readout">🔊 Read out</button></h3><ul id="ins"></ul></div>
- <div class="grid" id="kpis"></div><div class="cards" id="cards"></div>
+ <h2 class="sth" id="curt" hidden></h2><div class="grid" id="kpis"></div><div class="cards" id="cards"></div><div id="stack"></div>
 </div></main>
 <section id="zoom"><div class="bar"><button class="btn g" id="out" data-i="zoomout">← Zoom out</button><button class="btn g mic" id="mic2" aria-label="Speak">🎤</button><select id="lsel2" class="btn g" aria-label="Language"><option value="0">English</option><option value="1">العربية</option></select><input id="cmd2" dir="auto" placeholder="Follow-up: now only Dubai / as pie chart"><button class="btn" id="go2" data-i="run">Run</button><span class="hint" id="live" style="align-self:center"></span></div>
  <div class="hint" id="hint2"></div><details class="log"><summary id="ls2">Command log</summary><ol id="log2"></ol></details>
@@ -147,22 +148,23 @@ function useTable(i){CUR=i;$('ds').value=i;R=TABLES[i].rows;H=TABLES[i].cols;LK=
 $('ds').onchange=e=>{closeZ();useTable(+e.target.value)};
 function combine(sheets){
  const groups=[];
- sheets.forEach(s=>{const cs=Object.keys(s.rows[0]);const sig=cs.map(nk).sort().join('|');const g=groups.find(x=>x.sig===sig);g?g.parts.push(s):groups.push({sig,cols:cs,parts:[s]})});
+ const part=n=>/ \(\d+\)$/.test(n),pbase=n=>n.replace(/( — .*)? \(\d+\)$/,'');
+ sheets.forEach(s=>{const cs=Object.keys(s.rows[0]);const sig=cs.map(nk).sort().join('|');const g=groups.find(x=>x.sig===sig&&!(part(s.name)&&x.parts.some(p=>part(p.name)&&pbase(p.name)===pbase(s.name))));g?g.parts.push(s):groups.push({sig,cols:cs,parts:[s]})});
  let tabs=groups.map(g=>{if(g.parts.length===1)return{name:g.parts[0].name,cols:g.cols,rows:g.parts[0].rows,src:[g.parts[0].name]};
   const sc=g.cols.some(c=>nk(c)==='sheet')?'Source sheet':'Sheet',rows=[];
   g.parts.forEach(p=>{const km=Object.keys(p.rows[0]),map=g.cols.map(c=>km.find(k=>nk(k)===nk(c)));p.rows.forEach(r=>{const o={};g.cols.forEach((c,i)=>o[c]=r[map[i]]);o[sc]=p.name;rows.push(o)})});
   return{name:g.parts.map(p=>p.name).join(' + '),cols:[...g.cols,sc],rows,src:g.parts.map(p=>p.name)}});
  JOINS=[];if(tabs.length===1)return tabs;
- tabs.sort((a,b)=>b.rows.length-a.rows.length);
+ const orig=tabs.slice();tabs.sort((a,b)=>b.rows.length-a.rows.length);
  const main={name:tabs[0].name,cols:[...tabs[0].cols],rows:tabs[0].rows.map(r=>({...r})),src:[...tabs[0].src]},rest=tabs.slice(1),done=[];
- const base=s=>s.replace(/ \(\d+\)$/,''),sameSheet=(a,b)=>a.src.some(x=>/ \(\d+\)$/.test(x)&&b.src.some(y=>/ \(\d+\)$/.test(y)&&base(x)===base(y)));
+ const base=s=>s.replace(/( — .*)? \(\d+\)$/,''),sameSheet=(a,b)=>a.src.some(x=>/ \(\d+\)$/.test(x)&&b.src.some(y=>/ \(\d+\)$/.test(y)&&base(x)===base(y)));
  let ch=true;while(ch){ch=false;for(const t of rest){if(done.includes(t)||sameSheet(main,t))continue;const j=findKey(main,t);if(!j)continue;
   const m=new Map();t.rows.forEach(r=>{const k=keyv(r[j.tk]);if(k&&!m.has(k))m.set(k,r)});
   const add=t.cols.filter(c=>c!==j.tk).map(c=>({c,n:main.cols.includes(c)?c+' ('+t.name+')':c}));
   main.rows.forEach(r=>{const o=m.get(keyv(r[j.mk]));add.forEach(a=>r[a.n]=o?o[a.c]:'')});
   add.forEach(a=>main.cols.push(a.n));main.src.push(...t.src);done.push(t);JOINS.push({t:t.name,mk:j.mk,tk:j.tk,ov:j.ov});ch=true}}
  if(done.length)main.name='All sheets (linked)';
- return[main,...rest.filter(t=>!done.includes(t)),...(done.length?tabs:[])]}
+ return done.length?[main,...rest.filter(t=>!done.includes(t)),...tabs]:orig}
 function findKey(m,t){let best=null;const mv=m.cols.map(c=>{const v=m.rows.map(r=>keyv(r[c])).filter(Boolean);return{c,v,n:new Set(v).size}});
  for(const tk of t.cols){const tv=t.rows.map(r=>keyv(r[tk])).filter(Boolean);const ts=new Set(tv);if(ts.size<2||ts.size<tv.length*.9)continue;const tnum=tv.every(v=>!isNaN(+v));
   for(const x of mv){if(x.n<2||!x.v.length)continue;let hit=0;x.v.forEach(v=>{if(ts.has(v))hit++});const ov=hit/x.v.length,same=nk(x.c)===nk(tk);
@@ -233,7 +235,30 @@ function build(){CH.forEach(c=>c.destroy());CH=[];const N=cols('num'),C=goodCats
  if(C[0]){const g=group(R,C[0],n0).filter(x=>x[1]).slice(0,8);CH.push(mk('b1','bar',g.map(x=>x[0]),g.map(x=>x[1])))}
  if(D[0]){const g=group(R,D[0],n0,null,'month').filter(x=>x[0]!=='(blank)').sort((a,b)=>a[0]<b[0]?-1:1);CH.push(mk('b2','line',g.map(x=>x[0]),g.map(x=>x[1])))}
  const c2=C[1]||C[0];if(c2){const g=group(R,c2,null).slice(0,6);CH.push(mk('b3','doughnut',g.map(x=>x[0]),g.map(x=>x[1])))}
- quality();insights()}
+ quality();insights();drawStack()}
+/* ---------- one dashboard per table, stacked below the main one ---------- */
+let STCH=[];
+function drawStack(){STCH.forEach(c=>c.destroy());STCH=[];const box=$('stack'),cur=TABLES[CUR];if(!box||!cur)return;
+ const list=TABLES.map((t,i)=>({t,i})).filter(x=>x.i!==CUR&&!(cur.src.length>1&&x.t.src.every(s=>cur.src.includes(s))));
+ $('curt').hidden=!list.length;$('curt').textContent='📊 '+cur.name+' — '+R.length+L(' rows',' صف',' rows');
+ if(!list.length){box.innerHTML='';return}
+ const sv={R,H,T},jobs=[];let html='<h2 class="sth">'+L('Other tables in this file','جداول أخرى في هذا الملف','इस file की बाकी tables')+' ('+list.length+')</h2>';
+ try{list.slice(0,25).forEach(({t,i},k)=>{R=t.rows;H=t.cols;profile();const n0=mainNum(),C=goodCats(),D=cols('date'),N=cols('num'),ins=insights(R.slice()).slice(0,3);
+  const kp='<div class="kpi"><small>'+L('Total records','إجمالي السجلات','कुल रिकॉर्ड')+'</small><b>'+R.length+'</b></div>'+[n0,...N.filter(n=>n!==n0&&!NOSUM.test(n))].filter(Boolean).slice(0,3).map(n=>'<div class="kpi"><small>'+esc(n)+L(' (total)',' (الإجمالي)',' (कुल)')+'</small><b>'+nf(agg(R.map(r=>r[n]),'sum'))+'</b></div>').join('');
+  const ch=[];
+  if(C[0]){const g=group(R,C[0],n0).filter(x=>x[1]).slice(0,8);if(g.length>1)ch.push({id:'st'+k+'a',type:'bar',title:C[0]+(n0?' — '+n0:''),g})}
+  if(D[0]){const g=group(R,D[0],n0,null,'month').filter(x=>x[0]!=='(blank)').sort((a,b)=>a[0]<b[0]?-1:1);if(g.length>1)ch.push({id:'st'+k+'b',type:'line',title:(n0||'Count')+' — '+L('by month','حسب الشهر','महीने के हिसाब से'),g})}
+  else if(C[1]){const g=group(R,C[1],null).slice(0,6);if(g.length>1)ch.push({id:'st'+k+'b',type:'doughnut',title:C[1]+L(' share',' — الحصة',' — हिस्सा'),g})}
+  else if(!C[0]&&n0){const lc=H.find(h=>T[h]!=='num'&&T[h]!=='date');if(lc){const g=group(R,lc,n0).slice(0,10);if(g.length>1)ch.push({id:'st'+k+'a',type:'bar',title:lc+' — '+n0,g})}}
+  jobs.push(...ch);
+  html+='<section class="tbl"><div class="th"><div><h3 dir="auto">'+esc(t.name)+'</h3><small dir="auto">'+esc(H.slice(0,7).join(' · '))+(H.length>7?' …':'')+'</small></div><button class="btn g sm" data-use="'+i+'">🎤 '+L('Ask about this table','اسأل عن هذا الجدول','इस table से पूछें')+'</button></div>'+
+   '<div class="grid">'+kp+'</div>'+(ins.length?'<ul class="sins">'+ins.map(x=>'<li dir="auto">'+esc(x)+'</li>').join('')+'</ul>':'')+
+   (ch.length?'<div class="cards">'+ch.map(c=>'<div class="card"><h3>'+esc(c.title)+'</h3><canvas id="'+c.id+'"></canvas></div>').join('')+'</div>':'')+'</section>'});
+ }finally{R=sv.R;H=sv.H;T=sv.T}
+ if(list.length>25)html+='<p class="s">'+L('… and '+(list.length-25)+' more — pick them from the data list at the top.','… و'+(list.length-25)+' أخرى','… और '+(list.length-25)+' tables — ऊपर की list से चुनें।')+'</p>';
+ box.innerHTML=html;jobs.forEach(j=>STCH.push(mk(j.id,j.type,j.g.map(x=>x[0]),j.g.map(x=>x[1]))));
+ box.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{closeZ();useTable(+b.dataset.use);try{scrollTo({top:0,behavior:'smooth'})}catch(e){}})}
+
 
 /* ---------- result screens (shared by AI and offline rules) ---------- */
 let INFO=[],HEARD='',RES=true,DID='',SPOKEN='',EXP=[],BRAIN_USED='rules',LASTP=null;
