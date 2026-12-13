@@ -219,8 +219,24 @@ function insights(rows){rows=rows||R;const out=[],n0=mainNum(),gc=goodCats(),DC=
  if(pc&&rc&&pc!==rc){const p=agg(rows.map(r=>r[pc]),'sum'),r2=agg(rows.map(r=>r[rc]),'sum');if(r2)out.push(L('Overall margin: '+Math.round(p/r2*100)+'% ('+nf(p)+' '+pc+' on '+nf(r2)+' '+rc+').','هامش الربح الإجمالي: '+Math.round(p/r2*100)+'%.','कुल margin: '+Math.round(p/r2*100)+'% ('+nf(r2)+' '+rc+' पर '+nf(p)+' '+pc+')।'))}
  if(rows===R){$('ins').innerHTML=out.map(t=>'<li dir="auto">'+esc(t)+'</li>').join('');INS=out}return out}
 let INS=[];
-function mk(id,type,labels,data){return new Chart($(id),{type,data:{labels,datasets:[{data,backgroundColor:type==='line'?'rgba(245,184,61,.2)':pal,borderColor:type==='line'?'#f5b83d':'transparent',fill:true,tension:.35,borderRadius:6}]},options:{responsive:true,plugins:{legend:{display:type==='doughnut',labels:{color:'#93a0c4'}}},scales:type==='doughnut'?{}:{x:{ticks:{color:'#93a0c4'},grid:{display:false}},y:{ticks:{color:'#93a0c4'},grid:{color:'#26314f55'}}}}})}
-function build(){CH.forEach(c=>c.destroy());CH=[];const N=cols('num'),C=goodCats(),D=cols('date'),tb=TABLES[CUR],n0=mainNum();
+/* chart numbers: % inside pie/doughnut slices, values on bars, legend and tooltips with value and % */
+const vdPct=(ch,i)=>{const d=ch.data.datasets[0].data;let t=0;d.forEach((x,k)=>{if(ch.getDataVisibility(k))t+=Math.abs(+x||0)});return t?Math.abs(+d[i]||0)/t*100:0};
+const vdP=p=>(p<10?p.toFixed(1):Math.round(p))+'%';
+function vdLegend(ch){const ds=ch.data.datasets[0];if(!ds)return[];const bg=ds.backgroundColor;
+ return ch.data.labels.map((l,i)=>({text:String(l)+' — '+nf(+ds.data[i]||0)+' ('+vdP(vdPct(ch,i))+')',fillStyle:Array.isArray(bg)?bg[i%bg.length]:bg,strokeStyle:'transparent',lineWidth:0,fontColor:'#93a0c4',hidden:!ch.getDataVisibility(i),index:i}))}
+const vdTip=c=>{const ch=c.chart,pie=/pie|doughnut/.test(ch.config.type),v=c.parsed&&typeof c.parsed==='object'?c.parsed.y:c.parsed;return(c.dataset.label?c.dataset.label+': ':' ')+nf(+v||0)+(pie?' ('+vdP(vdPct(ch,c.dataIndex))+')':'')};
+const vdTxt=()=>{try{return getComputedStyle(document.documentElement).getPropertyValue('--tx').trim()||'#eef1fa'}catch(e){return'#eef1fa'}};
+if(window.Chart)Chart.register({id:'vdLabels',afterDatasetsDraw(ch){const t=ch.config.type;if(t==='line')return;const pie=t==='pie'||t==='doughnut',x=ch.ctx;
+ x.save();x.textAlign='center';x.font='700 12px Hind,system-ui,sans-serif';
+ ch.data.datasets.forEach((ds,di)=>{const m=ch.getDatasetMeta(di);if(m.hidden||(!pie&&(ch.data.datasets.length>1||m.data.length>16)))return;
+  m.data.forEach((el,i)=>{const v=+ds.data[i]||0;
+   if(pie){if(!ch.getDataVisibility(i))return;const p=vdPct(ch,i);if(p<4)return;const pos=el.tooltipPosition();x.textBaseline='middle';x.fillStyle='#0d1220';x.fillText(vdP(p),pos.x,pos.y)}
+   else if(v){x.fillStyle=vdTxt();x.textBaseline=v<0?'top':'bottom';x.fillText(nf(v),el.x,el.y+(v<0?4:-4))}})});
+ x.restore()}});
+/* share of a total: slices by amount (not by number of rows), top 5 + Other */
+function shareG(rows,c,n){const ok=n&&rows.every(r=>!(+r[n]<0));let g=group(rows,c,ok?n:null).filter(x=>x[1]);if(g.length>6){const o=g.slice(5).reduce((s,x)=>s+x[1],0);g=g.slice(0,5).concat([[L('Other','أخرى','बाकी'),o]])}return{g,by:ok?n:null}}
+function mk(id,type,labels,data){return new Chart($(id),{type,data:{labels,datasets:[{data,backgroundColor:type==='line'?'rgba(245,184,61,.2)':pal,borderColor:type==='line'?'#f5b83d':'transparent',fill:true,tension:.35,borderRadius:6}]},options:{responsive:true,layout:{padding:{top:type==='doughnut'?0:18}},plugins:{legend:{display:type==='doughnut',position:'bottom',labels:{color:'#93a0c4',generateLabels:vdLegend}},tooltip:{callbacks:{label:vdTip}}},scales:type==='doughnut'?{}:{x:{ticks:{color:'#93a0c4'},grid:{display:false}},y:{ticks:{color:'#93a0c4'},grid:{color:'#26314f55'}}}}})}
+function build(){CH.forEach(c=>c.destroy());CH=[];const N=cols('num'),D=cols('date'),tb=TABLES[CUR],n0=mainNum(),C0=goodCats(),C1=C0.filter(c=>group(R,c,n0).filter(x=>x[1]).length>1),C=C1.length?C1:C0;
  let jc=tb.src.length>1?'<span class="j">📄 '+L('Sheets: ','الأوراق: ','Sheets: ')+esc(tb.src.join(', '))+'</span>':'';
  if(CUR===0)jc+=JOINS.map(j=>'<span class="j">🔗 '+esc(j.t)+L(' linked by ',' مرتبطة عبر ',' जुड़ी: ')+esc(j.mk)+(j.mk!==j.tk?' = '+esc(j.tk):'')+'</span>').join('');
  $('chips').innerHTML=jc+'<span>'+domain()+'</span><span>'+R.length+L(' rows',' صف',' rows')+'</span>'+H.map(h=>'<span>'+esc(h)+': '+{num:'number',cat:'category',date:'date',text:'text',id:'id'}[T[h]]+'</span>').join('');
@@ -230,11 +246,11 @@ function build(){CH.forEach(c=>c.destroy());CH=[];const N=cols('num'),C=goodCats
  const cards=[];
  if(C[0])cards.push(['b1',C[0]+(n0?' — '+n0:' count')]);
  if(D[0])cards.push(['b2',(n0||'Count')+' — '+L('by month','حسب الشهر','महीने के हिसाब से')]);
- if(C[1]||C[0])cards.push(['b3',(C[1]||C[0])+L(' share',' — الحصة',' — हिस्सा')]);
+ const SH=(C[1]||C[0])?shareG(R,C[1]||C[0],n0):null;if(SH)cards.push(['b3',(C[1]||C[0])+' — '+(SH.by?L('share of ','حصة من ','हिस्सा: ')+SH.by:L('share of rows','حصة الصفوف','rows का हिस्सा'))]);
  $('cards').innerHTML=cards.map(c=>'<div class="card"><h3>'+esc(c[1])+'</h3><canvas id="'+c[0]+'"></canvas></div>').join('');
  if(C[0]){const g=group(R,C[0],n0).filter(x=>x[1]).slice(0,8);CH.push(mk('b1','bar',g.map(x=>x[0]),g.map(x=>x[1])))}
  if(D[0]){const g=group(R,D[0],n0,null,'month').filter(x=>x[0]!=='(blank)').sort((a,b)=>a[0]<b[0]?-1:1);CH.push(mk('b2','line',g.map(x=>x[0]),g.map(x=>x[1])))}
- const c2=C[1]||C[0];if(c2){const g=group(R,c2,null).slice(0,6);CH.push(mk('b3','doughnut',g.map(x=>x[0]),g.map(x=>x[1])))}
+ if(SH){const g=SH.g;CH.push(mk('b3','doughnut',g.map(x=>x[0]),g.map(x=>x[1])))}
  quality();insights();drawStack()}
 /* ---------- one dashboard per table, stacked below the main one ---------- */
 let STCH=[];
@@ -248,7 +264,7 @@ function drawStack(){STCH.forEach(c=>c.destroy());STCH=[];const box=$('stack'),c
   const ch=[];
   if(C[0]){const g=group(R,C[0],n0).filter(x=>x[1]).slice(0,8);if(g.length>1)ch.push({id:'st'+k+'a',type:'bar',title:C[0]+(n0?' — '+n0:''),g})}
   if(D[0]){const g=group(R,D[0],n0,null,'month').filter(x=>x[0]!=='(blank)').sort((a,b)=>a[0]<b[0]?-1:1);if(g.length>1)ch.push({id:'st'+k+'b',type:'line',title:(n0||'Count')+' — '+L('by month','حسب الشهر','महीने के हिसाब से'),g})}
-  else if(C[1]){const g=group(R,C[1],null).slice(0,6);if(g.length>1)ch.push({id:'st'+k+'b',type:'doughnut',title:C[1]+L(' share',' — الحصة',' — हिस्सा'),g})}
+  else if(C[1]){const sh=shareG(R,C[1],n0),g=sh.g;if(g.length>1)ch.push({id:'st'+k+'b',type:'doughnut',title:C[1]+' — '+(sh.by?L('share of ','حصة من ','हिस्सा: ')+sh.by:L('share of rows','حصة الصفوف','rows का हिस्सा')),g})}
   else if(!C[0]&&n0){const lc=H.find(h=>T[h]!=='num'&&T[h]!=='date');if(lc){const g=group(R,lc,n0).slice(0,10);if(g.length>1)ch.push({id:'st'+k+'a',type:'bar',title:lc+' — '+n0,g})}}
   jobs.push(...ch);
   html+='<section class="tbl"><div class="th"><div><h3 dir="auto">'+esc(t.name)+'</h3><small dir="auto">'+esc(H.slice(0,7).join(' · '))+(H.length>7?' …':'')+'</small></div><button class="btn g sm" data-use="'+i+'">🎤 '+L('Ask about this table','اسأل عن هذا الجدول','इस table से पूछें')+'</button></div>'+
@@ -263,7 +279,7 @@ function drawStack(){STCH.forEach(c=>c.destroy());STCH=[];const box=$('stack'),c
 /* ---------- result screens (shared by AI and offline rules) ---------- */
 let INFO=[],HEARD='',RES=true,DID='',SPOKEN='',EXP=[],BRAIN_USED='rules',LASTP=null;
 function whyChips(){return'<small>'+L('You said:','قلت:','आपने कहा:')+'</small> <b dir="auto">'+esc(HEARD)+'</b>'+(INFO.length?INFO.map(i=>'<span class="'+(i.ai?'ai':'')+'" dir="auto">'+esc(i.h)+'</span>').join(''):'<span>'+L('No column used, showing records as they are','لم يُستخدم أي عمود','कोई column इस्तेमाल नहीं हुआ, records जैसे हैं वैसे दिखाए')+'</span>')}
-function chartCfg(c){const pie=c.type==='pie'||c.type==='doughnut';return{type:c.type||'bar',data:{labels:c.labels,datasets:c.sets.map(s=>c.type==='line'?{...s,backgroundColor:'rgba(245,184,61,.2)',borderColor:'#f5b83d',fill:true,tension:.35}:s)},options:{responsive:true,plugins:{legend:{display:pie||c.sets.length>1,labels:{color:'#93a0c4'}}},scales:pie?{}:{x:{ticks:{color:'#93a0c4'},grid:{display:false}},y:{ticks:{color:'#93a0c4'},grid:{color:'#26314f55'}}}}}}
+function chartCfg(c){const pie=c.type==='pie'||c.type==='doughnut';return{type:c.type||'bar',data:{labels:c.labels,datasets:c.sets.map(s=>c.type==='line'?{...s,backgroundColor:'rgba(245,184,61,.2)',borderColor:'#f5b83d',fill:true,tension:.35}:s)},options:{responsive:true,layout:{padding:{top:pie?0:18}},plugins:{legend:{display:pie||c.sets.length>1,position:pie?'bottom':'top',labels:pie?{color:'#93a0c4',generateLabels:vdLegend}:{color:'#93a0c4'}},tooltip:{callbacks:{label:vdTip}}},scales:pie?{}:{x:{ticks:{color:'#93a0c4'},grid:{display:false}},y:{ticks:{color:'#93a0c4'},grid:{color:'#26314f55'}}}}}}
 function showZ(t,sub,chart,head,body,hl,numFmt,heat){
  $('zt').textContent=t+' — '+sub;DID=t+' — '+sub+(INFO.length?' · '+INFO.map(i=>i.h).join(' · '):'');if(!SPOKEN)SPOKEN=t;
  $('why').innerHTML=whyChips();$('rep').hidden=true;$('rep').innerHTML='';$('twrap').hidden=false;
@@ -279,7 +295,8 @@ function openZ(t,rows,show){const HL=new Set(INFO.map(i=>i.c));let hs=H;if(show&
  if(rows.length===1&&!SPOKEN)SPOKEN=t;showZ(t,rows.length+L(' records',' سجل',' रिकॉर्ड'),null,hs,rows.map(r=>hs.map(h=>r[h])),hs.map(h=>HL.has(h)),false,false)}
 function openGroup(t,g,gn,vl,type){type=type||(/\d{4}-/.test(String(g[0]&&g[0][0]))?'line':'bar');
  if(g.length&&!SPOKEN)SPOKEN=t+'. '+L('Top: ','الأعلى: ','सबसे ऊपर: ')+g[0][0]+' '+nf(g[0][1]);
- showZ(t,g.length+L(' groups',' مجموعة',' समूह'),{type,labels:g.map(x=>x[0]),sets:[{data:g.map(x=>x[1]),backgroundColor:pal,borderRadius:6}]},[gn,vl],g,[true,true],true,false)}
+ const gc=type==='pie'||type==='doughnut'?g.filter(x=>x[1]):g;
+ showZ(t,g.length+L(' groups',' مجموعة',' समूह'),{type,labels:gc.map(x=>x[0]),sets:[{data:gc.map(x=>x[1]),backgroundColor:pal,borderRadius:6}]},[gn,vl],g,[true,true],true,false)}
 function openPivot(rows,a,b,vn,vk,tg,o){o=o||{};const cell=new Map(),rt=new Map(),ct=new Map(),all=[],put=(m,k,v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(v)};
  rows.forEach(r=>{const x=bk(r,a.h,a.m),y=bk(r,b.h,b.m),v=vn?r[vn]:1;put(cell,x+'\u0001'+y,v);put(rt,x,v);put(ct,y,v);all.push(v)});
  const ord=(m,d)=>{const e=[...m].map(([k,v])=>[k,agg(v,vk)]);T[d.h]==='date'?e.sort((p,q)=>p[0]<q[0]?-1:1):e.sort((p,q)=>q[1]-p[1]);return e};
