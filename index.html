@@ -128,7 +128,7 @@ function applyLang(){const lg=LANGS[li]||LANGS[0];document.documentElement.dir=l
 function fixD(r){for(const k in r)if(r[k] instanceof Date)r[k]=new Date(Math.round(r[k].getTime()/6e4)*6e4);return r}
 /* auto-clean: every uploaded sheet goes through cleanSheet (vd-clean.js) before profiling, charts and AI */
 let WB=null,CLEAN=store.get('clean',1),CSH=[];
-function loadWB(){if(!WB)return false;const can=typeof window.cleanSheet==='function';CSH=WB.SheetNames.map(n=>{if(CLEAN&&can){const c=window.cleanSheet(WB.Sheets[n],n,L);return{name:n,rows:c.rows.map(fixD),rep:c.rep,before:c.before,after:c.after}}return{name:n,rows:XLSX.utils.sheet_to_json(WB.Sheets[n],{defval:'',raw:true}).map(fixD),rep:[],raw:1}}).filter(s=>s.rows.length);
+function loadWB(){if(!WB)return false;const can=typeof window.cleanSheet==='function';CSH=[].concat(...WB.SheetNames.map(n=>{if(CLEAN&&can){const c=window.cleanSheet(WB.Sheets[n],n,L);return(c.parts||[c]).map(t=>({name:t.name,rows:t.rows.map(fixD),rep:t.rep,before:t.before,after:t.after}))}return[{name:n,rows:XLSX.utils.sheet_to_json(WB.Sheets[n],{defval:'',raw:true}).map(fixD),rep:[],raw:1}]})).filter(s=>s.rows.length);
  if(!CSH.length)return false;closeZ();load(CSH.map(s=>({name:s.name,rows:s.rows})));drawClean();return true}
 function drawClean(){const box=$('clean');box.hidden=!WB;if(!WB)return;const on=CLEAN&&!CSH.some(s=>s.raw),ch=CSH.reduce((n,s)=>n+s.rep.length,0);box.open=!on||ch>0;
  $('cls').textContent=on?(ch?'🧹 '+L('Auto-clean fixed '+ch+' problems before analysis','التنظيف التلقائي أصلح '+ch+' مشكلة قبل التحليل','Auto-clean ने analysis से पहले '+ch+' problems ठीक कीं'):'✓ '+L('Auto-clean: the file was already clean','التنظيف التلقائي: الملف نظيف بالفعل','Auto-clean: file पहले से साफ़ थी')):'⚠ '+L('Showing original data — auto-clean is off','عرض البيانات الأصلية — التنظيف التلقائي متوقف','Original data दिख रहा है — auto-clean बंद है');
@@ -138,7 +138,7 @@ function drawClean(){const box=$('clean');box.hidden=!WB;if(!WB)return;const on=
  if($('cldl'))$('cldl').onclick=()=>{const wb=XLSX.utils.book_new(),used=new Set();CSH.forEach(s=>{let n=s.name.replace(/[\\\/?*\[\]:]/g,' ').slice(0,28)||'Data';while(used.has(n))n=n.slice(0,26)+'_'+used.size;used.add(n);XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(s.rows,{cellDates:true}),n)});saveFile((FNAME||'Data')+' - cleaned.xlsx',new Uint8Array(XLSX.write(wb,{type:'array',bookType:'xlsx'})))}}
 $('pick').onclick=()=>$('f').click();$('newf').onclick=()=>{closeZ();WB=null;$('app').hidden=true;$('up').hidden=false;$('f').value=''};
 $('f').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('upmsg').textContent=L('Reading ','جارٍ قراءة ','पढ़ रहा हूँ ')+f.name+' …';
- try{const wb=XLSX.read(await f.arrayBuffer(),{cellDates:true});
+ try{const isTxt=/\.(csv|tsv|txt)$/i.test(f.name),wb=isTxt?XLSX.read(await f.text(),{type:'string',raw:true}):XLSX.read(await f.arrayBuffer(),{cellDates:true});
  WB=wb;FNAME=f.name.replace(/\.[^.]+$/,'');if(!loadWB()){WB=null;$('upmsg').textContent=L('The file is empty.','الملف فارغ.','File खाली है।')}}catch(x){$('upmsg').textContent=L('Could not read this file: ','تعذرت قراءة الملف: ','यह file पढ़ी नहीं जा सकी: ')+x.message}};
 $('demo').onclick=()=>{FNAME='Sample data';WB=null;load(demoData());drawClean()};
 function load(sh){TABLES=combine(sh);$('up').hidden=true;$('app').hidden=false;LASTP=null;
@@ -155,7 +155,8 @@ function combine(sheets){
  JOINS=[];if(tabs.length===1)return tabs;
  tabs.sort((a,b)=>b.rows.length-a.rows.length);
  const main={name:tabs[0].name,cols:[...tabs[0].cols],rows:tabs[0].rows.map(r=>({...r})),src:[...tabs[0].src]},rest=tabs.slice(1),done=[];
- let ch=true;while(ch){ch=false;for(const t of rest){if(done.includes(t))continue;const j=findKey(main,t);if(!j)continue;
+ const base=s=>s.replace(/ \(\d+\)$/,''),sameSheet=(a,b)=>a.src.some(x=>/ \(\d+\)$/.test(x)&&b.src.some(y=>/ \(\d+\)$/.test(y)&&base(x)===base(y)));
+ let ch=true;while(ch){ch=false;for(const t of rest){if(done.includes(t)||sameSheet(main,t))continue;const j=findKey(main,t);if(!j)continue;
   const m=new Map();t.rows.forEach(r=>{const k=keyv(r[j.tk]);if(k&&!m.has(k))m.set(k,r)});
   const add=t.cols.filter(c=>c!==j.tk).map(c=>({c,n:main.cols.includes(c)?c+' ('+t.name+')':c}));
   main.rows.forEach(r=>{const o=m.get(keyv(r[j.mk]));add.forEach(a=>r[a.n]=o?o[a.c]:'')});
@@ -192,7 +193,9 @@ function agg(a,k){if(k==='count')return a.length;if(k==='distinct')return new Se
 function group(rows,c,n,kind,mode){kind=kind||(n?'sum':'count');const m=new Map();rows.forEach(r=>{const k=bk(r,c,mode);if(!m.has(k))m.set(k,[]);m.get(k).push(n?r[n]:1)});return[...m].map(([k,a])=>[k,agg(a,kind)]).sort((a,b)=>b[1]-a[1])}
 const lab=(k,n)=>k==='count'||!n?'Count of records':({sum:'Total',avg:'Average',max:'Max',min:'Min',distinct:'Distinct'}[k]||'Total')+' '+n;
 const dimName=d=>T[d.h]==='date'?d.h+' ('+(d.m||'month')+')':d.h;
-const mainNum=()=>{const N=cols('num');return N.find(h=>/revenue|sales|amount|total|value|مبيعات|إيراد|ايراد|قيمة/i.test(h))||N.find(h=>/profit|ربح/i.test(h))||N[0]};
+/* columns whose total means nothing (running balance, prices, rates, percentages) */
+const NOSUM=/balance|price|rate|percent|%|vat|discount|\bage\b|ratio|margin|رصيد|سعر|نسبة/i;
+const mainNum=()=>{const N0=cols('num'),N=N0.filter(h=>!NOSUM.test(h)).concat(N0.filter(h=>NOSUM.test(h)));return N.find(h=>/revenue|sales|amount|total|value|مبيعات|إيراد|ايراد|قيمة/i.test(h))||N.find(h=>/profit|ربح/i.test(h))||N[0]};
 const goodCats=()=>{const uq=c=>new Set(R.map(r=>String(r[c]))).size;return cols('cat').filter(c=>!idLike(c)&&uq(c)>=2&&uq(c)<=30&&nk(c)!=='sheet').sort((a,b)=>(/region|city|branch|area|منطقة|مدينة|فرع/i.test(b)-/region|city|branch|area|منطقة|مدينة|فرع/i.test(a))||(/category|product|department|type|فئة|منتج|قسم/i.test(b)-/category|product|department|type|فئة|منتج|قسم/i.test(a)))};
 const nameCol=()=>H.find(h=>/name|اسم/i.test(h)&&T[h]!=='num'&&T[h]!=='date');
 function quality(){const out=[];let dup=0;const seen=new Set();R.forEach(r=>{const k=H.map(h=>keyv(r[h])).join('\u0001');seen.has(k)?dup++:seen.add(k)});
@@ -203,7 +206,7 @@ function quality(){const out=[];let dup=0;const seen=new Set();R.forEach(r=>{con
 function insights(rows){rows=rows||R;const out=[],n0=mainNum(),gc=goodCats(),DC=cols('date')[0],nm=nameCol(),pct=(a,b)=>b?Math.round(a/b*100):0;
  if(!n0){out.push(L(rows.length+' records loaded.',rows.length+' سجل تم تحميله.',rows.length+' रिकॉर्ड लोड हुए।'));$('ins').innerHTML=out.map(t=>'<li>'+esc(t)+'</li>').join('');INS=out;return out}
  const tot=agg(rows.map(r=>r[n0]),'sum');
- if(gc[0]){const g=group(rows,gc[0],n0).filter(x=>x[1]);if(g.length>1){out.push(L(g[0][0]+' brings '+pct(g[0][1],tot)+'% of total '+n0+' ('+nf(g[0][1])+' of '+nf(tot)+').',g[0][0]+' يحقق '+pct(g[0][1],tot)+'% من إجمالي '+n0+' ('+nf(g[0][1])+' من '+nf(tot)+').',g[0][0]+' से कुल '+n0+' का '+pct(g[0][1],tot)+'% आता है ('+nf(tot)+' में से '+nf(g[0][1])+')।'));
+ if(gc[0]){const g=group(rows,gc[0],n0).filter(x=>x[1]);if(g.length>1&&tot>0&&g.every(x=>x[1]>=0)){out.push(L(g[0][0]+' brings '+pct(g[0][1],tot)+'% of total '+n0+' ('+nf(g[0][1])+' of '+nf(tot)+').',g[0][0]+' يحقق '+pct(g[0][1],tot)+'% من إجمالي '+n0+' ('+nf(g[0][1])+' من '+nf(tot)+').',g[0][0]+' से कुल '+n0+' का '+pct(g[0][1],tot)+'% आता है ('+nf(tot)+' में से '+nf(g[0][1])+')।'));
   const w=g[g.length-1];out.push(L('Weakest '+gc[0]+': '+w[0]+' with only '+pct(w[1],tot)+'%.','الأضعف في '+gc[0]+': '+w[0]+' بنسبة '+pct(w[1],tot)+'% فقط.','सबसे कमज़ोर '+gc[0]+': '+w[0]+', सिर्फ़ '+pct(w[1],tot)+'%।'))}}
  if(DC){const g=group(rows,DC,n0,'sum','month').filter(x=>x[0]!=='(blank)').sort((a,b)=>a[0]<b[0]?-1:1);if(g.length>1){const a=g[g.length-2],b=g[g.length-1],ch=a[1]?Math.round((b[1]-a[1])/a[1]*100):0;
   out.push(L(n0+' in '+b[0]+' is '+Math.abs(ch)+'% '+(ch>=0?'higher':'lower')+' than '+a[0]+'.',n0+' في '+b[0]+' '+(ch>=0?'أعلى':'أقل')+' بنسبة '+Math.abs(ch)+'% من '+a[0]+'.',b[0]+' में '+n0+', '+a[0]+' से '+Math.abs(ch)+'% '+(ch>=0?'ज़्यादा':'कम')+' है।'));
@@ -221,7 +224,7 @@ function build(){CH.forEach(c=>c.destroy());CH=[];const N=cols('num'),C=goodCats
  $('chips').innerHTML=jc+'<span>'+domain()+'</span><span>'+R.length+L(' rows',' صف',' rows')+'</span>'+H.map(h=>'<span>'+esc(h)+': '+{num:'number',cat:'category',date:'date',text:'text',id:'id'}[T[h]]+'</span>').join('');
  const c0=C[0]||'column';
  $('hint').textContent=L('Try: "top 10 '+(n0||'column')+'", "average '+(n0||'column')+' by '+c0+'", "pivot '+c0+' by month", "full report"','جرّب: "أعلى 10"، "متوسط '+(n0||'')+' حسب '+c0+'"، "تقرير كامل"','आज़माएँ: "टॉप 10 '+(n0||'')+'", "'+c0+' के हिसाब से औसत '+(n0||'')+'", "पूरी रिपोर्ट"');
- $('kpis').innerHTML='<div class="kpi"><small>'+L('Total records','إجمالي السجلات','कुल रिकॉर्ड')+'</small><b>'+R.length+'</b></div>'+[n0,...N.filter(n=>n!==n0)].filter(Boolean).slice(0,3).map(n=>'<div class="kpi"><small>'+esc(n)+L(' (total)',' (الإجمالي)',' (कुल)')+'</small><b>'+nf(agg(R.map(r=>r[n]),'sum'))+'</b></div>').join('');
+ $('kpis').innerHTML='<div class="kpi"><small>'+L('Total records','إجمالي السجلات','कुल रिकॉर्ड')+'</small><b>'+R.length+'</b></div>'+[n0,...N.filter(n=>n!==n0&&!NOSUM.test(n))].filter(Boolean).slice(0,3).map(n=>'<div class="kpi"><small>'+esc(n)+L(' (total)',' (الإجمالي)',' (कुल)')+'</small><b>'+nf(agg(R.map(r=>r[n]),'sum'))+'</b></div>').join('');
  const cards=[];
  if(C[0])cards.push(['b1',C[0]+(n0?' — '+n0:' count')]);
  if(D[0])cards.push(['b2',(n0||'Count')+' — '+L('by month','حسب الشهر','महीने के हिसाब से')]);
@@ -274,7 +277,7 @@ function distinctView(rows,tcol,tg){const vals=new Set(rows.map(r=>bk(r,tcol,'mo
 function peopleView(rows,ent,tg){const n=new Set(rows.map(r=>keyv(r[ent]))).size;INFO.push({c:ent,h:'Counted distinct '+ent});const title=L(n+' people',n+' شخص',n+' लोग');SPOKEN=title+(tg||'');
  const g=group(rows,ent,null,'count');showZ(title+(tg||''),'people list',null,[ent,'Records'],g,[true,true],false,false)}
 function reportView(rows,tg){const n0=mainNum(),gc=goodCats(),DC=cols('date')[0],nm=nameCol(),secs=[];
- const kp=[['Records',rows.length],...cols('num').filter(n=>!/price|cost|rate|salary|سعر|تكلفة|راتب/i.test(n)).slice(0,4).map(n=>['Total '+n,agg(rows.map(r=>r[n]),'sum')])];secs.push({name:'Key figures',head:['Measure','Value'],body:kp});
+ const kp=[['Records',rows.length],...cols('num').filter(n=>!NOSUM.test(n)&&!/cost|salary|تكلفة|راتب/i.test(n)).slice(0,4).map(n=>['Total '+n,agg(rows.map(r=>r[n]),'sum')])];secs.push({name:'Key figures',head:['Measure','Value'],body:kp});
  const ins=insights(rows);secs.push({name:'Insights',head:['Insight'],body:ins.map(x=>[x])});
  if(n0){const top=[...rows].sort((a,b)=>(+b[n0]||0)-(+a[n0]||0)).slice(0,5),hs=H.filter(h=>T[h]!=='id').slice(0,7);secs.push({name:'Top 5 by '+n0,head:hs,body:top.map(r=>hs.map(h=>r[h]))})}
  gc.slice(0,2).forEach(c=>{const g=group(rows,c,n0);secs.push({name:(n0?lab('sum',n0):'Count')+' by '+c,head:[c,n0?lab('sum',n0):'Count'],body:g.slice(0,12)})});

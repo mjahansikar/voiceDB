@@ -1,11 +1,12 @@
 {
   "name": "voice-dashboard",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "Voice-controlled Excel/CSV dashboard with automatic cleaning of messy sheets (English, Arabic, Hindi).",
   "scripts": {
-    "test": "node tests/clean.test.js",
-    "start": "npx --yes serve ."
+    "test": "node tests/clean.test.js && node tests/worst/worst.test.js",
+    "start": "npx --yes serve .",
+    "make-worst": "node tests/worst/make.js"
   },
   "devDependencies": {
     "xlsx": "0.18.5"
