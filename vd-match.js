@@ -28,12 +28,15 @@
   }
   /* words that carry no sound of the name itself */
   const FILLER = new Set(['al', 'el', 'ul', 'il', 'the', 'llc', 'l.l.c', 'co', 'company', 'est', 'establishment', 'fze', 'fzc', 'fzco', 'ltd', 'limited', 'pvt', 'inc', 'and', '&', 'bin', 'ibn', 'bint', 'mr', 'mrs', 'ms', 'dr', 'sh', 'shk', 'sheikh', 'shaikh']);
+  const ASK = new Set(('did do does done we our us you your i my me spend spent spending paid pay pays cost costs much many how what which when where why show give tell total totals sum overall '
+    + 'kitna kitni kitne kitana kitani hua hui hue tha thi the kharch kharcha kharche kharchaa kharach ka ki ke ko men mein mai main par pe se aur hai hain kya kaun kab kahan sabse jyada zyada kam '
+    + 'batao bataiye dikhao dikhaiye chahiye wala wali wale kul jod totala tatal').split(' '));
   /* sound key: letters that people and speech engines swap are folded together */
   function key(w) {
     let s = latin(w).replace(/[^a-z0-9]/g, '');
     if (!s) return '';
     if (/^\d+$/.test(s)) return s;
-    s = s.replace(/^(al|el|ul)(?=[a-z]{3,})/, '');
+    s = s.replace(/^al(?=[bcdfghjklmnpqrstvwxyz][a-z]{2,})/, '');
     s = s.replace(/ph/g, 'f').replace(/kh/g, 'k').replace(/gh/g, 'g').replace(/sh/g, 's').replace(/ch/g, 's').replace(/th/g, 't').replace(/dh/g, 'd').replace(/bh/g, 'b').replace(/jh/g, 'j').replace(/ck/g, 'k')
       .replace(/q/g, 'k').replace(/c/g, 'k').replace(/x/g, 'ks').replace(/w/g, 'v').replace(/z/g, 'j').replace(/y/g, 'i').replace(/h/g, '');
     s = s.replace(/[aeiou]+/g, 'a').replace(/(.)\1+/g, '$1');
@@ -78,7 +81,7 @@
         if (seen.has(id)) continue; seen.add(id);
         const ws = words(val).filter(sig).map(key).filter(Boolean);
         if (!ws.length) continue;
-        ent.push({ col: c, val, full: ws.join(''), ws, ar: isAr(val) });
+        ent.push({ col: c, val, full: ws.join(''), ws, ar: isAr(val), rw: new Set(words(val)) });
         if (ent.length >= 30000) return { ent, cols };
       }
     }
@@ -100,6 +103,12 @@
     else if (e.ws.length > hws.length) {
       for (let i = 0; i + hws.length <= e.ws.length; i++) s = Math.max(s, sim(hk, e.ws.slice(i, i + hws.length).join('')) * .98);
     }
+    /* several words in any order: "electricity office" fits "Electricity & Water Chrgs [Office]" */
+    if (hws.length > 1 && e.ws.length >= hws.length) {
+      let t = 0, ok = true;
+      for (const h of hws) { let b = 0; for (const w of e.ws) b = Math.max(b, sim(h, w)); if (b < .8) { ok = false; break } t += b }
+      if (ok) s = Math.max(s, t / hws.length * .97);
+    }
     return s;
   }
   /* find values that sound like a part of what was heard.
@@ -109,7 +118,7 @@
     const min = opts.min || .78, skip = opts.skip || new Set(), al = aliases();
     if (!idx || !idx.ent.length) return { best: null, amb: null, list: [] };
     const raw = String(text).split(/\s+/).filter(Boolean);
-    const toks = raw.map((t, ri) => ({ raw: t, ri, w: words(t).filter(sig) })).filter(t => t.w.length);
+    const toks = raw.map((t, ri) => ({ raw: t, ri, w: words(t).filter(w => sig(w) && !ASK.has(w)) })).filter(t => t.w.length);
     const found = [];
     for (let l = Math.min(4, toks.length); l >= 1; l--) {
       for (let i = 0; i + l <= toks.length; i++) {
@@ -124,8 +133,10 @@
         const heardRaw = raw.slice(part[0].ri, part[l - 1].ri + 1).join(' '), har = isAr(heardRaw);
         const a = al[hk];
         if (a) { const e = idx.ent.find(x => x.val === a.val && x.col === a.col); if (e) { found.push({ col: e.col, val: e.val, score: 1.01, heard: plain, heardRaw, i, l, learned: true }); continue } }
+        const shortW = l === 1 && part[0].w.length === 1 && part[0].w[0].length <= 3 && !isAr(part[0].raw) ? part[0].w[0] : null;
         for (const e of idx.ent) {
           if (opts.exclude && opts.exclude.has(e.col)) continue;
+          if (shortW && !e.rw.has(shortW)) continue;
           const s = scoreEnt(hk, hws, e, har);
           if (s >= (opts.loose ? .6 : min)) found.push({ col: e.col, val: e.val, score: s, heard: plain, heardRaw, i, l });
         }

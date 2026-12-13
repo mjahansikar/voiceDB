@@ -30,6 +30,11 @@ want('barka tower', /^ASK: .*Tower 1.*Tower 2|^ASK: .*Tower 2.*Tower 1/); want('
 console.log('--- normal commands must NOT match a name ---');
 for (const q of ['top 10 amount', 'total sales by region', 'show all', 'pivot region by month', 'average salary', 'sabse jyada salary kiski hai', 'full report', 'how many customers', 'give me details', 'as pie chart', 'compare months', 'what is the trend'])
   want(q, 'nothing');
+console.log('--- question words and short words are not names ---');
+const idx2 = M.index([{ A: 'Electricity & Water Chrgs [Office]' }, { A: 'Electricity & Water Charges [Bldg]' }, { A: 'Farm Expenses - Al Dhaid' }, { A: 'Profit - Wakala Retail Deposit - SIB' }, { A: 'Ali Store' }], ['A'], { A: 'text' });
+const w2 = (q, want) => { const r = M.find(q, idx2, {}), got = r.best ? r.best.val : r.amb ? 'ASK ' + r.amb.length : 'nothing', ok = got === want; ok ? pass++ : fail++; console.log((ok ? 'ok   ' : 'FAIL ') + JSON.stringify(q).padEnd(42) + ' -> ' + got + (ok ? '' : '   (wanted ' + want + ')')) };
+w2('how much did we spend on electricity', 'ASK 2'); w2('टोटल खर्च का इलेक्ट्रिसिटी में कितना खर्च हुआ', 'ASK 2'); w2('electricity office', 'Electricity & Water Chrgs [Office]');
+w2('did', 'nothing'); w2('total kharch', 'nothing'); w2('ali', 'Ali Store'); w2('al dhaid farm', 'Farm Expenses - Al Dhaid');
 console.log('--- learning: after the user picks once, the same mishearing goes straight through ---');
 M.remember('barka tower', 'Customer', 'Al Barakah Tower 1'); want('barka tower', 'Al Barakah Tower 1');
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exitCode = fail ? 1 : 0;
