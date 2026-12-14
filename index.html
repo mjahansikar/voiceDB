@@ -104,6 +104,7 @@ th.hl,td.hl{background:rgba(245,184,61,.14)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="vd-clean.js"></script>
 <script src="vd-match.js"></script>
+<script src="config.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);let R=[],H=[],T={},CH=[],ZCH=null,TABLES=[],CUR=0,JOINS=[],LK={},HK=new Set(),FNAME='';
@@ -479,7 +480,10 @@ function runRules(txt){RES=true;INFO=[];SUBS=[];HEARD=txt;BRAIN_USED='rules';let
  else if(tags.length&&mc.some(h=>!used.has(h))){const sc=mc.filter(h=>!used.has(h)),fv=v=>v instanceof Date?v.toLocaleDateString():v;sc.forEach(h=>INFO.push({c:h,h:'Showing '+h}));
   const one=sc.filter(h=>new Set(rows.map(r=>keyv(r[h]))).size===1);if(rows.length&&one.length)title=(LKP||tags.map(t=>t.split(' = ').pop()).join(', '))+' → '+one.map(h=>h+': '+fv(rows[0][h])).join(', ')}
  else if(!tags.length&&mc.length){mc.forEach(h=>INFO.push({c:h,h:'Showing '+h}));INFO.push({c:'',h:L('Only understood the column — try: top 10 ','فهمت العمود فقط — جرّب: أعلى 10 ','सिर्फ़ column समझ आया — आज़माएँ: top 10 ')+mc[0]});title=L('Showing ','عرض ','दिखा रहे हैं: ')+mc.join(', ');rows=[...rows]}
- else if(!tags.length&&!mc.length){const kw=q.split(/\s+/).filter(w=>w.length>1);const hit=R.filter(r=>kw.some(w=>H.some(h=>String(r[h]).toLowerCase().includes(w))));if(hit.length&&hit.length<R.length){rows=hit;title='Search: '+txt;INFO.push({c:'(all columns)',h:'Text search in all columns: '+kw.join(' ')})}else{if(looseAsk(txt,qn))return;RES=false;say(L('Command not understood. Try: top 10 …','لم أفهم الأمر. جرّب: أعلى 10 …','Command समझ नहीं आई। आज़माएँ: top 10 …'));return}}
+ else if(!tags.length&&!mc.length){const FILL=/^(mujhe|mujh|muje|hame|hamein|humko|mera|meri|mere|apna|apni|thik|theek|karni|karna|karo|karke|karani|kar|chahiye|chahie|hai|hain|tha|thi|ho|hoga|please|plz|ok|okay|yes|no|haan|nahi|nahin|kya|kaise|kyun|kyon|abhi|ab|bas|sirf|aur|ya|ki|ka|ke|ko|se|me|mein|par|pe|ye|yeh|wo|woh|is|us|iska|uska|the|a|an|to|of|for|and|or|in|on|at|it|this|that|i|me|my|we|you|can|could|would|will|do|does|did|want|need|show|tell|give|please)$|^[\u0900-\u097f]{1,3}$|^(मुझे|मुझको|हमें|ठीक|करनी|करना|करो|है|हैं|था|थी|हो|क्या|कैसे|क्यों|अब|बस|और|या|की|का|के|को|से|में|पर|ये|यह|वो|वह|चाहिए|दिखाओ|बताओ)$/,sk=SKIPW();
+  const kw=wds(q).filter(w=>w.length>=3&&!FILL.test(w)&&!sk.has(w)),cw=new Map();const wordsOf=v=>{const k=String(v);if(!cw.has(k))cw.set(k,wds(k.toLowerCase()));return cw.get(k)};
+  /* whole words only: "hai" must not be found inside "Al Dhaid" */
+  const hit=kw.length?R.filter(r=>kw.some(w=>H.some(h=>wordsOf(r[h]).some(x=>x===w||(w.length>=4&&x.startsWith(w)))))):[];if(hit.length&&hit.length<R.length){rows=hit;title=L('Search: ','بحث: ','खोज: ')+kw.join(' ');INFO.push({c:'(all columns)',h:L('Text search in all columns: ','بحث في كل الأعمدة: ','सारे columns में खोजा: ')+kw.join(' ')})}else{if(looseAsk(txt,qn))return;RES=false;say(brain()==='rules'?L('Not understood. Offline mode only understands short commands like "top 10 …" or "total … by …". For full sentences in any language, connect AI in ⚙.','لم أفهم. الوضع دون اتصال يفهم أوامر قصيرة فقط. للجمل الكاملة فعّل الذكاء الاصطناعي في ⚙.','समझ नहीं आया। Offline mode सिर्फ़ छोटे commands समझता है, जैसे "top 10 …" या "total … by …"। पूरे वाक्यों के लिए ⚙ में AI जोड़ें।'):L('Command not understood. Try: top 10 …','لم أفهم الأمر. جرّب: أعلى 10 …','Command समझ नहीं आई। आज़माएँ: top 10 …'));return}}
  openZ(title+tg,rows,mc)}
 
 
@@ -488,9 +492,12 @@ let SAMPLE=null,TTS=null,DICT=null,DL=null;
 if(window.claude&&window.claude.use){window.claude.use('sample').then(s=>{SAMPLE=s;drawBrain()}).catch(()=>{});window.claude.use('tts').then(t=>{TTS=t}).catch(()=>{});
  window.claude.use('downloads').then(d=>{DL=d}).catch(()=>{});window.claude.use('dictation').then(d=>{DICT=d;if(d)wireDict(d)}).catch(()=>{})}
 const ST=()=>store.get('set',{on:1,key:'',srv:'',mod:'claude-haiku-5-5'});
-function brain(){const s=ST();if(!+s.on)return'rules';if(SAMPLE)return'claude';if(s.srv||s.key)return'api';return'rules'}
+/* the site owner's AI server (config.js), used when the visitor has no key or server of their own */
+const OWNER_SRV=()=>{try{return String((window.VD_CONFIG&&window.VD_CONFIG.server)||'').trim()}catch(e){return''}};
+const SRV=s=>s.srv||(!s.key&&OWNER_SRV())||'';
+function brain(){const s=ST();if(!+s.on)return'rules';if(SAMPLE)return'claude';if(SRV(s)||s.key)return'api';return'rules'}
 function drawBrain(){const b=brain();$('bdot').className='dot'+(b==='rules'?'':' ai');
- $('btxt').innerHTML=b==='claude'?'<b>'+L('AI: Claude (built in)','الذكاء الاصطناعي: Claude (مدمج)','AI: Claude (अंदर ही)')+'</b> — '+L('understands any wording, follow-ups and Arabic','يفهم أي صياغة والأسئلة المتابعة والعربية','कोई भी शब्द, आगे के सवाल, हिंदी और Arabic समझता है'):b==='api'?'<b>'+L('AI: Claude API','الذكاء الاصطناعي: Claude API','AI: Claude API')+'</b> — '+esc(ST().srv?L('via your server','عبر خادمك','आपके server से'):ST().mod):'<b>'+L('Offline rules','قواعد بدون إنترنت','Offline नियम')+'</b> — '+L('add an API key in ⚙ for full AI understanding','أضف مفتاح API في ⚙ لفهم كامل','पूरी AI समझ के लिए ⚙ में API key डालें')}
+ $('btxt').innerHTML=b==='claude'?'<b>'+L('AI: Claude (built in)','الذكاء الاصطناعي: Claude (مدمج)','AI: Claude (अंदर ही)')+'</b> — '+L('understands any wording, follow-ups and Arabic','يفهم أي صياغة والأسئلة المتابعة والعربية','कोई भी शब्द, आगे के सवाल, हिंदी और Arabic समझता है'):b==='api'?'<b>'+L('AI: Claude API','الذكاء الاصطناعي: Claude API','AI: Claude API')+'</b> — '+esc(SRV(ST())?L('via server','عبر الخادم','server से'):ST().mod):'<b>'+L('Offline rules','قواعد بدون إنترنت','Offline नियम')+'</b> — '+L('add an API key in ⚙ for full AI understanding','أضف مفتاح API في ⚙ لفهم كامل','पूरी AI समझ के लिए ⚙ में API key डालें')}
 function schema(){return H.map(h=>{const t=T[h];let ex='';if(t==='cat'){const v=[...new Set(R.map(r=>String(r[h])))].slice(0,30);ex=' values: '+JSON.stringify(v)}else if(t==='num'){const n=R.map(r=>+r[h]).filter(isFinite);ex=' range '+Math.min(...n.slice(0,5000))+'..'+Math.max(...n.slice(0,5000))}else if(t==='date'){const d=R.map(r=>r[h]).filter(x=>x instanceof Date).map(x=>+x);if(d.length){const y=x=>{const D=new Date(x);return D.getFullYear()+'-'+(D.getMonth()+1)+'-'+D.getDate()};ex=' from '+y(Math.min(...d.slice(0,5000)))+' to '+y(Math.max(...d.slice(0,5000)))}}else ex=' e.g. '+JSON.stringify(R.slice(0,3).map(r=>String(r[h]).slice(0,30)));return'- "'+h+'" ('+t+')'+ex}).join('\n')}
 function prompt(txt){const today=new Date();return`You turn a spoken or typed question about a spreadsheet into a JSON plan that a local program runs. Reply with ONE JSON object only, no other text.
 Data: "${TABLES[CUR].name}", ${R.length} rows. Other data views: ${JSON.stringify(TABLES.map(t=>t.name))}. Today: ${today.getFullYear()}-${today.getMonth()+1}-${today.getDate()}.
@@ -512,8 +519,8 @@ Rules: records=list rows (top/lowest N: sort+limit+value.col). value=one number 
 Never drop part of the question. If one part cannot be done with these actions, do the rest and say exactly what was left out in explain. If impossible, action "unknown" with explain.`}
 async function askAI(txt){const p=prompt(txt),b=brain();let text='';
  if(b==='claude'){const r=await SAMPLE(p,{modelTier:'quick',cache:false});text=r.text}
- else{const s=ST(),url=s.srv||'https://api.anthropic.com/v1/messages',h={'content-type':'application/json'};
-  if(!s.srv){h['x-api-key']=s.key;h['anthropic-version']='2023-06-01';h['anthropic-dangerous-direct-browser-access']='true'}
+ else{const s=ST(),srv=SRV(s),url=srv||'https://api.anthropic.com/v1/messages',h={'content-type':'application/json'};
+  if(!srv){h['x-api-key']=s.key;h['anthropic-version']='2023-06-01';h['anthropic-dangerous-direct-browser-access']='true'}
   const r=await fetch(url,{method:'POST',headers:h,body:JSON.stringify({model:s.mod||'claude-haiku-5-5',max_tokens:900,messages:[{role:'user',content:p}]})});
   if(!r.ok)throw new Error('API '+r.status+' '+(await r.text()).slice(0,160));const j=await r.json();text=(j.content||[]).map(c=>c.text||'').join('')||j.text||''}
  const m=text.match(/\{[\s\S]*\}/);if(!m)throw new Error('AI gave no plan');return JSON.parse(m[0])}

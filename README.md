@@ -51,7 +51,7 @@ Open `index.html` through any static web server (voice input needs Chrome and `h
 npm start          # serves the folder on http://localhost:3000
 ```
 
-AI understanding: open ⚙ AI settings and add an Anthropic API key (kept only in that browser), or point it at your own server URL so customers never see your key.
+AI understanding: inside Claude it is built in. On GitHub Pages or any other host, set up the small AI server in `server/` (Cloudflare Worker, free plan) and put its address in `config.js`; then every visitor gets full AI without a key. Without it the site runs in offline mode (short commands only). A visitor can also open ⚙ AI settings and add an Anthropic API key (kept only in that browser), or point it at your own server URL so customers never see your key.
 
 ## Test
 

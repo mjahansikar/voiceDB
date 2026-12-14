@@ -30,7 +30,8 @@
   const FILLER = new Set(['al', 'el', 'ul', 'il', 'the', 'llc', 'l.l.c', 'co', 'company', 'est', 'establishment', 'fze', 'fzc', 'fzco', 'ltd', 'limited', 'pvt', 'inc', 'and', '&', 'bin', 'ibn', 'bint', 'mr', 'mrs', 'ms', 'dr', 'sh', 'shk', 'sheikh', 'shaikh']);
   const ASK = new Set(('did do does done we our us you your i my me spend spent spending paid pay pays cost costs much many how what which when where why show give tell total totals sum overall '
     + 'kitna kitni kitne kitana kitani hua hui hue tha thi the kharch kharcha kharche kharchaa kharach ka ki ke ko men mein mai main par pe se aur hai hain kya kaun kab kahan sabse jyada zyada kam '
-    + 'batao bataiye dikhao dikhaiye chahiye wala wali wale kul jod totala tatal hissa hisa percent percentage pratishat pratisat share parasenta parsenta').split(' '));
+    + 'batao bataiye dikhao dikhaiye chahiye wala wali wale kul jod totala tatal hissa hisa percent percentage pratishat pratisat share parasenta parsenta '
+    + 'mujhe mujh muje mujhko hame hamein humko mera meri mere apna apni thik theek thika karni karna karo karke karani karana kar chahiye chahie kaisa kaisi kaise raha rahi rahe sakte sakta sakti hoga hogi please plz okay haan nahi nahin kyun kyon abhi bas sirf jara zara thoda kuch sab saare yaar bhai').split(' '));
   /* sound key: letters that people and speech engines swap are folded together */
   function key(w) {
     let s = latin(w).replace(/[^a-z0-9]/g, '');
